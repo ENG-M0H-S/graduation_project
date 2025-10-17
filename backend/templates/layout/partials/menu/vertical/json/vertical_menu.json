@@ -1,0 +1,176 @@
+{
+  "menu": [
+    {
+      "name": "إدارة المناطق",
+      "icon": "menu-icon tf-icons ri-map-pin-line",
+      "slug": "govarnates",
+      "permission": "generals.view_governates",
+      "submenu": [
+        {
+          "url": "govarnates",
+          "name": "المحافظات",
+          "slug": "govarnates",
+          "permission": "generals.view_governates"
+        },
+        {
+          "url": "areas",
+          "name": "المديريات",
+          "slug": "areas",
+          "permission": "generals.view_areas"
+        }
+      ]
+    },
+    {
+      "name": "المواسم",
+      "icon": "menu-icon tf-icons ri-tree-line",
+      "slug": "Seasons",
+      "permission": "generals.view_seasons",
+      "submenu": [
+        {
+          "url": "seasons",
+          "name": "مواسم الزراعة",
+          "slug": "seasons",
+          "permission": "generals.view_seasons"
+        },
+        {
+          "url": "areaseasons",
+          "name": "مواسم المنطقة",
+          "slug": "areaseasons",
+          "permission": "generals.view_areaseason"
+        }
+      ]
+    },
+    {
+      "name": "النباتات",
+      "icon": "menu-icon tf-icons ri-leaf-line",
+      "slug": "plantations",
+      "permission": "plantations.view_categories",
+      "submenu": [
+          
+        {
+          "url": "vegetables",
+          "name": "الخضروات",
+          "slug": "vegetables",
+          "permission": "plantations.view_categories"
+        },
+        {
+          "url": "fruits",
+          "name": "الفواكه",
+          "slug": "fruits",
+          "permission": "plantations.view_categories"
+        },
+        {
+          "url": "grains",
+          "name": "الحبوب",
+          "slug": "grains",
+          "permission": "plantations.view_categories"
+        },
+        {
+          "url": "herbs",
+          "name": "الأعشاب",
+          "slug": "herbs",
+          "permission": "plantations.view_categories"
+        } 
+      ]
+    },
+    {
+      "name": "المزارع",
+      "icon": "menu-icon tf-icons ri-plant-line",
+      "slug": "dashboard",
+      "permission": "plantations.view_crops",
+      "submenu": [
+        {
+          "url": "crops",
+          "name": "المحاصيل الزراعية ",
+          "slug": "crops",
+          "permission": "plantations.view_crops"
+        },
+        {
+          "url": "products",
+          "name": "المنتجات الزراعية ",
+          "slug": "products",
+          "permission": "marketing.view_product"
+        }
+      ]
+    },
+    {
+      "name": "التاجر",
+      "icon": "menu-icon tf-icons ri-store-3-line",
+      "slug": "dashboard",
+      "permission": "marketing.view_inventory",
+      "submenu": [
+        {
+          "url": "market_products",
+          "name": " سوق المحاصيل ",
+          "slug": "market_products",
+          "permission": "marketing.view_inventory"
+        },
+        {
+          "url": "inventory",
+          "name": "مخزون المنتجات الزراعية ",
+          "slug": "inventory",
+          "permission": "marketing.view_inventory"
+        }
+      ]
+    },
+    {
+      "name": "أدارة المستخدمين",
+      "icon": "menu-icon tf-icons ri-group-line",
+      "slug": "dashboard",
+      "permission": "auth.add_user",
+      "submenu": [
+        {
+          "url": "group_management",
+          "name": "المجموعات & الصلاحيات",
+          "slug": "group_management",
+          "permission": "admin.view_logentry"
+        },
+        {
+          "url": "user_management",
+          "name": "المستخدمين",
+          "slug": "user_management",
+          "permission": "admin.view_logentry"
+        },
+        {
+          "url": "accounts",
+          "name": "الحسابات",
+          "slug": "accounts",
+          "permission": "usermanage.view_account"
+        },
+        {
+          "url": "auditlog",
+          "name": "سجل العلمليات",
+          "slug": "auditlog",
+          "permission": "admin.view_logentry"
+        },
+        {
+          "url": "sessions",
+          "name": "الجلسات",
+          "slug": "sessions",
+          "permission": "sessions.view_session"
+        }
+      ]
+    },
+    {
+      "url": "notifications",
+      "icon": "menu-icon tf-icons ri-notification-3-line",
+      "name": "الاشعارات",
+      "slug": "notifications",
+      "permission": "notifications.delete_notifications"
+    },
+    {
+      "url": "admin_orders",
+      "icon": "menu-icon tf-icons ri-truck-line",
+      "name": "إدارة الطلبات",
+      "slug": "admin_orders",
+      "permission": "marketing.delete_order"
+    },
+    {
+      "url": "weather_page",
+      "icon": "menu-icon tf-icons ri-sun-foggy-line",
+      "name": "حالة الطقس",
+      "slug": "weather_page"
+      
+    }
+  ]
+}

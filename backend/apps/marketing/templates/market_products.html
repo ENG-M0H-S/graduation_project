@@ -1,0 +1,524 @@
+{% extends layout_path %}
+{% load static %}
+{% load i18n %}
+
+{% block title %}منتجات السوق{% endblock %}
+
+{% block content %}
+<div class="container my-4">      
+   <!-- فلترة حسب المنطقة -->
+   <div class="card mb-4 shadow-sm">
+        <div class="card-body">
+            <form method="get" class="row g-3 align-items-center">
+                <div class="col-md-4">
+                    <label class="form-label">اختيار المنطقة:</label>
+                    <select name="area" class="form-select" onchange="this.form.submit()">
+                        <option value="all" {% if selected_area == "all" %}selected{% endif %}>الكل</option>
+                        {% for area in areas %}
+                            <option value="{{ area.id }}" {% if area.id == selected_area %}selected{% endif %}>{{ area.area_name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- تبويب التصنيفات -->
+    <ul class="nav nav-tabs mb-4" id="productsTab" role="tablist">
+        {% for item in categorized_products %}
+        <li class="nav-item" role="presentation">
+            <button class="nav-link {% if forloop.first %}active{% endif %}" 
+                    id="{{ item.category.id }}-tab" 
+                    data-bs-toggle="tab" 
+                    data-bs-target="#tab-{{ item.category.id }}" 
+                    type="button" 
+                    role="tab" 
+                    aria-controls="tab-{{ item.category.id }}" 
+                    aria-selected="{% if forloop.first %}true{% else %}false{% endif %}">
+                {{ item.category.category_name_ar }}
+            </button>
+        </li>
+        {% endfor %}
+    </ul>
+
+    <!-- محتوى التبويبات -->
+    <div class="tab-content" id="productsTabContent">
+        {% for item in categorized_products %}
+        <div class="tab-pane fade {% if forloop.first %}show active{% endif %}" 
+             id="tab-{{ item.category.id }}" 
+             role="tabpanel" 
+             aria-labelledby="{{ item.category.id }}-tab">
+            
+          
+            
+            <div class="row">
+                {% for product in item.products %}
+                <div class="col-md-3 col-sm-6 mb-4">
+                    <div class="card h-100 shadow-sm border-0">
+                        <!-- صورة المنتج -->
+                        <div class="position-relative">
+                            <img class="card-img-top" src="{{ product.image.url }}" alt="{{ product.name }}" style="height: 150px; object-fit: cover;">
+                            <!-- شريط الحالة حسب الكمية -->
+                            {% if product.quantity > 0 %}
+                                <span class="badge bg-success position-absolute top-0 end-0 m-2">متوفر</span>
+                            {% else %}
+                                <span class="badge bg-danger position-absolute top-0 end-0 m-2">غير متوفر</span>
+                            {% endif %}
+                        </div>
+                        
+                        <div class="card-body d-flex flex-column">
+                            <!-- اسم المنتج -->
+                            <h6 class="card-title text-center mb-3">{{ product.name }}</h6>
+                            
+                            <!-- سعر المنتج -->
+                            <div class="d-flex justify-content-center align-items-center mb-2">
+                                <span class="fs-5 fw-bold text-primary">{{ product.unit_price }}</span>
+                                <span class="ms-1 text-muted small">ريال</span>
+                            </div>
+                            
+                            <!-- الكمية والوحدة -->
+                            <div class=" justify-content-between align-items-center mb-2">
+                                <span class="text-muted small">الكمية:</span>
+                                <span class="fw-bold">
+                                    <span class="available-quantity">{{ product.quantity }}</span>
+                                    {% if product.unit == 'kg' %}
+                                        <span>كيلو</span>
+                                    {% elif product.unit == 'box' %}
+                                        <span>سلة</span>
+                                    {% elif product.unit == 'bundle' %}
+                                        <span>ربطة</span>
+                                    {% elif product.unit == 'cup' %}
+                                        <span>قدح</span>
+                                    {% elif product.unit == 'bag' %}
+                                        <span>كيس</span>
+                                    {% else %}
+                                        <span>{{ product.unit }}</span>
+                                    {% endif %}
+                                </span>
+                            </div>
+                            
+                            <!-- تاريخ الانتهاء -->
+                            {% if product.expiration_date %}
+                            <div class="justify-content-between align-items-center mb-3">
+                                <span class="text-muted small">تاريخ الانتهاء:</span>
+                                <span class="fw-bold small">{{ product.expiration_date|date:"Y-m-d" }}</span>
+                            </div>
+                            {% endif %}
+                            
+                            <!-- زر الإضافة إلى السلة -->
+                            <button type="button" 
+                                    class="btn btn-success btn-sm mt-auto add-to-cart-btn {% if product.quantity <= 0 %}disabled{% endif %}" 
+                                    data-product-id="{{ product.id }}" 
+                                    data-product-name="{{ product.name }}"
+                                    data-product-quantity="{{ product.quantity }}"
+                                    data-product-price="{{ product.unit_price }}"
+                                    data-product-unit="{{ product.unit }}"
+                                    data-bs-toggle="modal" 
+                                    data-bs-target="#quantityModal"
+                                    {% if product.quantity <= 0 %}disabled{% endif %}>
+                                {% if product.quantity > 0 %}
+                                    إضافة إلى السلة
+                                {% else %}
+                                    غير متوفر
+                                {% endif %}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                {% empty %}
+                <div class="col-12">
+                    <p class="text-center text-muted">لا توجد منتجات في هذه الفئة.</p>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+        {% empty %}
+        <div class="col-12">
+            <p class="text-center text-muted">لا توجد منتجات متاحه في هذه المنطقة.</p>
+        </div>
+        {% endfor %}
+    </div>
+
+    <!-- Modal لتحديد الكمية -->
+    <div class="modal fade" id="quantityModal" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header bg-primary text-white">
+                    <h5 class="modal-title">حدد الكمية</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="إغلاق"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label for="quantity" class="form-label">الكمية</label>
+                        <input type="number" class="form-control" id="quantity" name="quantity" required min="1" value="1">
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">إلغاء</button>
+                    <button type="button" class="btn btn-primary" id="addToCartBtn">إضافة إلى السلة</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal لعرض السلة -->
+    <div class="modal fade" id="cartModal" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered modal-lg">
+            <div class="modal-content">
+                <div class="modal-header bg-info text-white">
+                    <h5 class="modal-title">
+                        <i class="fas fa-shopping-cart me-2"></i>سلة التسوق
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="إغلاق"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="table-responsive">
+                        <table class="table table-hover">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>المنتج</th>
+                                    <th class="text-center">الكمية</th>
+                                    <th class="text-end">سعر الوحدة</th>
+                                    <th class="text-end">الإجمالي</th>
+                                    <th>إجراءات</th>
+                                </tr>
+                            </thead>
+                            <tbody id="cartItemsList">
+                                <!-- سيتم تعبئة السلة هنا باستخدام JavaScript -->
+                            </tbody>
+                            <tfoot>
+                                <tr>
+                                    <td colspan="4" class="text-end fw-bold">المجموع الكلي:</td>
+                                    <td class="text-end fw-bold" id="totalPrice">0.00 ريال</td>
+                                </tr>
+                            </tfoot>
+                        </table>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                        <i class="fas fa-times me-1"></i> إغلاق
+                    </button>
+                    <button type="button" class="btn btn-primary" id="confirmOrderBtn">
+                        <i class="fas fa-check-circle me-1"></i> تأكيد الطلب
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+  
+    <!-- منطقة عرض الإشعارات -->
+    <div id="toastContainer" style="position: fixed; top: 20px; right: 20px; z-index: 1100;"></div>
+</div>
+{% endblock %}
+
+{% block vendor_js %}
+<script>
+// متغير لتخزين بيانات المنتج الحالي
+let currentProduct = null;
+
+// دالة لعرض الإشعارات
+function showToast(message, type = 'info') {
+    const toastContainer = document.getElementById('toastContainer');
+    if (!toastContainer) return;
+    
+    const toastId = 'toast-' + Date.now();
+    const toast = document.createElement('div');
+    toast.id = toastId;
+    toast.className = `toast show align-items-center text-white bg-${type}`;
+    toast.role = 'alert';
+    toast.style.minWidth = '250px';
+    toast.innerHTML = `
+        <div class="d-flex">
+            <div class="toast-body">
+                <i class="fas ${getToastIcon(type)} me-2"></i>
+                ${message}
+            </div>
+            <button type="button" class="btn-close btn-close-white me-2 m-auto" onclick="document.getElementById('${toastId}').remove()"></button>
+        </div>
+    `;
+    
+    toastContainer.appendChild(toast);
+    
+    setTimeout(() => {
+        const toastElement = document.getElementById(toastId);
+        if (toastElement) {
+            toastElement.classList.remove('show');
+            setTimeout(() => toastElement.remove(), 300);
+        }
+    }, 3000);
+}
+
+function getToastIcon(type) {
+    const icons = {
+        'success': 'fa-check-circle',
+        'danger': 'fa-exclamation-circle',
+        'warning': 'fa-exclamation-triangle',
+        'info': 'fa-info-circle'
+    };
+    return icons[type] || 'fa-info-circle';
+}
+
+// عند تحميل الصفحة
+document.addEventListener('DOMContentLoaded', function() {
+    // تهيئة السلة
+    if (!localStorage.getItem('cart')) {
+        localStorage.setItem('cart', JSON.stringify([]));
+    }
+    updateCartBadge();
+    
+    // العناصر الرئيسية
+    const cartSummary = document.getElementById('cartSummary');
+    const cartModal = document.getElementById('cartModal');
+    const addToCartBtn = document.getElementById('addToCartBtn');
+    const confirmOrderBtn = document.getElementById('confirmOrderBtn');
+    const quantityInput = document.getElementById('quantity');
+
+    // إعداد الأحداث
+    if (cartSummary) {
+        cartSummary.addEventListener('click', updateCartModal);
+    }
+    
+    if (cartModal) {
+        cartModal.addEventListener('show.bs.modal', updateCartModal);
+    }
+    
+    if (addToCartBtn) {
+        addToCartBtn.addEventListener('click', addToCart);
+    }
+    
+    if (confirmOrderBtn) {
+        confirmOrderBtn.addEventListener('click', confirmOrder);
+    }
+
+    // إعداد أحداث أزرار إضافة إلى السلة
+    document.querySelectorAll('.add-to-cart-btn').forEach(button => {
+        button.addEventListener('click', function() {
+            currentProduct = {
+                id: this.dataset.productId,
+                name: this.dataset.productName,
+                price: parseFloat(this.dataset.productPrice),
+                maxQuantity: parseInt(this.dataset.productQuantity),
+                unit: this.dataset.productUnit
+            };
+            
+            if (quantityInput) {
+                quantityInput.max = currentProduct.maxQuantity;
+                quantityInput.value = 1;
+            }
+        });
+    });
+});
+
+// إضافة المنتج إلى السلة
+document.getElementById('addToCartBtn').addEventListener('click', function() {
+    const quantity = parseInt(document.getElementById('quantity').value);
+    
+    if (!currentProduct || quantity < 1 || quantity > currentProduct.maxQuantity) {
+        showToast('الكمية غير صالحة', 'danger');
+        return;
+    }
+
+    const cart = JSON.parse(localStorage.getItem('cart')) || [];
+    const existingIndex = cart.findIndex(item => item.id === currentProduct.id);
+    
+    if (existingIndex >= 0) {
+        cart[existingIndex].quantity += quantity;
+        showToast('تم تحديث الكمية في السلة', 'info');
+    } else {
+        cart.push({
+            id: currentProduct.id,
+            name: currentProduct.name,
+            quantity: quantity,
+            price: currentProduct.price,
+            unit: currentProduct.unit
+        });
+        showToast('تمت الإضافة إلى السلة', 'success');
+    }
+    
+    localStorage.setItem('cart', JSON.stringify(cart));
+    updateCartBadge();
+    
+    // إغلاق المودال
+    bootstrap.Modal.getInstance(document.getElementById('quantityModal')).hide();
+});
+
+// تحديث مودال السلة
+function updateCartModal() {
+    const cart = JSON.parse(localStorage.getItem('cart')) || [];
+    const cartItemsList = document.getElementById('cartItemsList');
+    if (!cartItemsList) return;
+
+    cartItemsList.innerHTML = '';
+    let totalPrice = 0;
+    
+    if (cart.length === 0) {
+        cartItemsList.innerHTML = `
+            <tr>
+                <td colspan="5" class="text-center text-muted py-4">
+                    <i class="fas fa-shopping-cart fa-2x mb-2"></i>
+                    <p>سلة التسوق فارغة</p>
+                </td>
+            </tr>
+        `;
+    } else {
+        cart.forEach((item, index) => {
+            const itemTotal = item.quantity * item.price;
+            totalPrice += itemTotal;
+
+            const row = document.createElement('tr');
+            row.innerHTML = `
+                <td>${item.name}</td>
+                <td>
+                    <div class="input-group">
+                        <button class="btn btn-outline-secondary decrease-quantity" type="button" data-index="${index}">-</button>
+                        <input type="text" class="form-control text-center quantity-input" value="${item.quantity}" data-index="${index}" style="width: 40px;">
+                        <button class="btn btn-outline-secondary increase-quantity" type="button" data-index="${index}">+</button>
+                    </div>
+                    <small class="text-muted">${item.unit}</small>
+                </td>
+                <td>${item.price.toFixed(2)} ريال</td>
+                <td>${itemTotal.toFixed(2)} ريال</td>
+                <td>
+                    <button class="btn btn-danger btn-sm delete-item-btn" data-index="${index}">
+                        <i class="fas fa-trash"></i>
+                    </button>
+                </td>
+            `;
+            cartItemsList.appendChild(row);
+        });
+    }
+
+    const totalPriceElement = document.getElementById('totalPrice');
+    if (totalPriceElement) {
+        totalPriceElement.textContent = totalPrice.toFixed(2) + ' ريال';
+    }
+    
+    setupCartItemEvents();
+}
+
+// تأكيد الطلب
+document.getElementById('confirmOrderBtn').addEventListener('click', async function() {
+    const cart = JSON.parse(localStorage.getItem('cart')) || [];
+    
+    if (cart.length === 0) {
+        showToast('سلة التسوق فارغة', 'warning');
+        return;
+    }
+
+    try {
+        const response = await fetch("{% url 'confirm_order' %}", {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': '{{ csrf_token }}'
+            },
+            body: JSON.stringify({
+                cart_items: cart.map(item => ({
+                    product_id: item.id,
+                    quantity: item.quantity,
+                    unit_price: item.price
+                }))
+            })
+        });
+
+        const data = await response.json();
+
+        if (data.status === 'success') {
+            showToast(data.message, 'success');
+            localStorage.removeItem('cart');
+            updateCartBadge();
+            bootstrap.Modal.getInstance(document.getElementById('cartModal')).hide();
+            
+            // إعادة تحميل الصفحة لتحديث الكميات المتاحة
+            setTimeout(() => location.reload(), 1500);
+        } else {
+            showToast(data.message, 'danger');
+        }
+    } catch (error) {
+        showToast('حدث خطأ أثناء تأكيد الطلب', 'danger');
+        console.error('Error:', error);
+    }
+});
+
+// تحديث عداد السلة
+function updateCartBadge() {
+    const cart = JSON.parse(localStorage.getItem('cart')) || [];
+    const cartBadge = document.getElementById('cartBadge');
+    
+    if (cart.length > 0) {
+        cartBadge.textContent = cart.length;
+        cartBadge.style.display = 'inline-block';
+    } else {
+        cartBadge.style.display = 'none';
+    }
+}
+
+// تعديل كمية عنصر في السلة
+function updateCartItemQuantity(index, change) {
+    const cart = JSON.parse(localStorage.getItem('cart')) || [];
+    if (index >= 0 && index < cart.length) {
+        cart[index].quantity += change;
+        
+        if (cart[index].quantity < 1) {
+            cart[index].quantity = 1;
+            showToast('الكمية يجب أن تكون 1 على الأقل', 'danger');
+        } else {
+            showToast('تم تحديث كمية المنتج', 'info');
+        }
+        
+        localStorage.setItem('cart', JSON.stringify(cart));
+        updateCartModal();
+    }
+}
+
+// إعداد أحداث العناصر في السلة
+function setupCartItemEvents() {
+    // حذف العنصر
+    document.querySelectorAll('.delete-item-btn').forEach(button => {
+        button.addEventListener('click', function() {
+            const index = parseInt(this.dataset.index);
+            const cart = JSON.parse(localStorage.getItem('cart')) || [];
+            cart.splice(index, 1);
+            localStorage.setItem('cart', JSON.stringify(cart));
+            updateCartModal();
+            updateCartBadge();
+            showToast('تم حذف المنتج من السلة', 'warning');
+        });
+    });
+
+    // زيادة الكمية
+    document.querySelectorAll('.increase-quantity').forEach(button => {
+        button.addEventListener('click', function() {
+            updateCartItemQuantity(parseInt(this.dataset.index), 1);
+        });
+    });
+
+    // تقليل الكمية
+    document.querySelectorAll('.decrease-quantity').forEach(button => {
+        button.addEventListener('click', function() {
+            updateCartItemQuantity(parseInt(this.dataset.index), -1);
+        });
+    });
+
+    // تغيير الكمية يدوياً
+    document.querySelectorAll('.quantity-input').forEach(input => {
+        input.addEventListener('change', function() {
+            const index = parseInt(this.dataset.index);
+            const newQuantity = parseInt(this.value) || 1;
+            const cart = JSON.parse(localStorage.getItem('cart')) || [];
+            
+            if (newQuantity < 1) {
+                this.value = 1;
+                showToast('الكمية يجب أن تكون 1 على الأقل', 'danger');
+                return;
+            }
+            
+            cart[index].quantity = newQuantity;
+            localStorage.setItem('cart', JSON.stringify(cart));
+            updateCartModal();
+        });
+    });
+}
+</script>
+{% endblock %}

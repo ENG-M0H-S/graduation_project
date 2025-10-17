@@ -1,0 +1,195 @@
+{% extends layout_path %}
+{% load static %}
+{% load i18n %}
+
+{% block title %}إدارة المواسم الزراعية{% endblock %}
+
+{% block content %}
+
+
+<!-- جدول المواسم -->
+<div class="card mt-3">
+  <div class="card-header d-flex justify-content-between align-items-center">
+    <h5 class="mb-0"> المواسم الزراعية</h5>
+    <!-- زر الإضافة مع التحقق من الصلاحية -->
+    {% if perms.generals.add_seasons %}
+    <button class="btn btn-success" data-bs-toggle="offcanvas" data-bs-target="#offcanvasAddSeason">
+      جديد +
+    </button>
+    {% endif %}
+  </div>
+  <div class="table-responsive text-nowrap">
+    <table class="table table-hover">
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>الموسم الزراعي</th>
+          <th>النبات المرتبط</th>
+          {% if perms.generals.change_seasons or perms.generals.delete_seasons %}
+          <th>الإجراءات</th>
+          {% endif %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for season in seasons %}
+        <tr id="row-{{ season.id }}">
+          <td>{{ season.id }}</td>
+          <td>{{ season.season_name }}</td>
+          <td>{{ season.plant.plant_name }}</td>
+          {% if perms.generals.change_seasons or perms.generals.delete_seasons %}
+          <td>
+            <div class="dropdown">
+              <button type="button" class="btn p-0 dropdown-toggle hide-arrow" data-bs-toggle="dropdown">
+                <i class="ri-more-2-line"></i>
+              </button>
+              <div class="dropdown-menu">
+                {% if perms.generals.change_seasons %}
+                <a class="dropdown-item" href="#" 
+                   data-season-id="{{ season.id }}" 
+                   data-season-name="{{ season.season_name }}" 
+                   data-plant-id="{{ season.plant.id }}" 
+                   data-bs-toggle="offcanvas" 
+                   data-bs-target="#offcanvasAddSeason">
+                  <i class="ri-pencil-line me-1"></i> تعديل
+                </a>
+                {% endif %}
+                {% if perms.generals.delete_seasons %}
+                <a class="dropdown-item" href="#" onclick="deleteSeason({{ season.id }})">
+                  <i class="ri-delete-bin-7-line me-1"></i> حذف
+                </a>
+                {% endif %}
+              </div>
+            </div>
+          </td>
+          {% endif %}
+        </tr>
+        {% empty %}
+        <tr>
+          <td colspan="4" class="text-center">لا توجد بيانات</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- نافذة إضافة أو تعديل موسم -->
+{% if perms.generals.add_seasons or perms.generals.change_seasons %}
+<div class="offcanvas offcanvas-end" tabindex="-1" id="offcanvasAddSeason" aria-labelledby="offcanvasAddSeasonLabel">
+  <div class="offcanvas-header border-bottom">
+    <h5 id="offcanvasAddSeasonLabel" class="offcanvas-title">إضافة/تعديل موسم</h5>
+    <button type="button" class="btn-close text-reset" data-bs-dismiss="offcanvas"></button>
+  </div>
+  <div class="offcanvas-body">
+    <form id="seasonForm">
+      {% csrf_token %}
+      <input type="hidden" id="season-id" name="seasonId">
+      <div class="mb-3">
+        <label for="season-name" class="form-label">اسم الموسم</label>
+        <input type="text" class="form-control" id="season-name" name="season_name" required>
+      </div>
+      <div class="mb-3">
+        <label for="plant" class="form-label">النبات المرتبط</label>
+        <select class="form-select" id="plant" name="plant" required>
+          <option value="">اختر النبات</option>
+          {% for plant in plants %}
+          <option value="{{ plant.id }}">{{ plant.plant_name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <button type="submit" class="btn btn-success" id="seasonActionButton">إضافة</button>
+      <button type="reset" class="btn btn-outline-secondary" data-bs-dismiss="offcanvas">إلغاء</button>
+    </form>
+  </div>
+</div>
+{% endif %}
+
+{% endblock content %}
+
+{% block vendor_js %}
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    document.querySelectorAll('[data-bs-toggle="offcanvas"]').forEach(button => {
+      button.addEventListener('click', function () {
+        let seasonId = this.getAttribute('data-season-id');
+        let seasonName = this.getAttribute('data-season-name');
+        let plantId = this.getAttribute('data-plant-id');
+        
+        document.getElementById('season-id').value = seasonId || "";
+        document.getElementById('season-name').value = seasonName || "";
+        document.getElementById('plant').value = plantId || "";
+
+        if (seasonId) {
+          document.getElementById('offcanvasAddSeasonLabel').textContent = "تعديل موسم";
+          document.getElementById('seasonActionButton').textContent = "تعديل";
+        } else {
+          document.getElementById('offcanvasAddSeasonLabel').textContent = "إضافة موسم";
+          document.getElementById('seasonActionButton').textContent = "إضافة";
+        }
+      });
+    });
+
+    document.getElementById("seasonForm").addEventListener("submit", function (event) {
+      event.preventDefault();
+      
+      let seasonId = document.getElementById("season-id").value;
+      let seasonName = document.getElementById("season-name").value.trim();
+      let plantId = document.getElementById("plant").value;
+      let csrfToken = document.querySelector("input[name=csrfmiddlewaretoken]").value;
+      
+      if (!seasonName) {
+        alert("يرجى إدخال اسم الموسم");
+        return;
+      }
+      
+      if (!plantId) {
+        alert("يرجى تحديد النبات");
+        return;
+      }
+      
+      let formData = new FormData();
+      formData.append("season_name", seasonName);
+      formData.append("plant", plantId);
+      formData.append("seasonId", seasonId);
+  
+      let url = seasonId ? "{% url 'edit_season' %}" : "{% url 'add_season' %}";
+  
+      fetch(url, {
+        method: "POST",
+        headers: { "X-CSRFToken": csrfToken, "X-Requested-With": "XMLHttpRequest" },
+        body: formData
+      })
+      .then(response => response.json())
+      .then(data => {
+        if (data.success) {
+          let offcanvas = bootstrap.Offcanvas.getInstance(document.getElementById("offcanvasAddSeason"));
+          offcanvas.hide();
+          location.reload();
+        } else {
+          alert("خطأ: " + (data.errors ? JSON.stringify(data.errors) : data.message));
+        }
+      })
+      .catch(error => console.error("Error:", error));
+    });
+  });
+
+  function deleteSeason(seasonId) {
+    if (!confirm("هل أنت متأكد أنك تريد حذف هذا الموسم؟")) return;
+    let csrfToken = document.querySelector("input[name=csrfmiddlewaretoken]").value;
+    fetch(`/seasons/delete/${seasonId}/`, {
+      method: "POST",
+      headers: { "X-CSRFToken": csrfToken, "X-Requested-With": "XMLHttpRequest" }
+    })
+    .then(response => response.json())
+    .then(data => {
+      if (data.success) {
+        document.getElementById(`row-${seasonId}`).remove();
+        alert("تم حذف الموسم بنجاح!");
+      } else {
+        alert("خطأ أثناء الحذف: " + (data.error || "حدث خطأ غير معروف"));
+      }
+    })
+    .catch(error => console.error("Error:", error));
+  }
+</script>
+{% endblock vendor_js %}

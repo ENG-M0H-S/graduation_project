@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <title>{{ title }}</title>
+    <style>
+        body { font-family: 'Arial', sans-serif; margin: 0; padding: 20px; }
+        .header { text-align: center; margin-bottom: 30px; }
+        table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+        th, td { border: 1px solid #ddd; padding: 10px; text-align: right; }
+        th { background-color: #f5f5f5; }
+        .area-section { margin-bottom: 30px; page-break-inside: avoid; }
+        .area-title { background-color: #f0f0f0; padding: 10px; font-weight: bold; }
+        .summary-section { background-color: #f8f9fa; padding: 15px; margin-bottom: 30px; border-radius: 5px; }
+        .summary-table { width: 70%; margin: 20px auto; }
+        .summary-title { text-align: center; font-weight: bold; margin-bottom: 15px; }
+        .summary-value { font-weight: bold; }
+        .expired { background-color: #fff3cd; }
+        .unavailable { background-color: #f8d7da; }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>{{ title }}</h1>
+        <p>تاريخ التقرير: {{ now|date:"Y-m-d" }}</p>
+    </div>
+    
+    
+    
+    {% for area_item in area_data %}
+    <div class="area-section">
+        <div class="area-title">المنطقة: {{ area_item.area.area_name }}</div>
+        
+        {% if area_item.products %}
+        <table>
+            <thead>
+                <tr>
+                    <th>رقم المنتج</th>
+                    <th>اسم المنتج</th>
+                    <th>المزارع</th>
+                    <th>الكمية</th>
+                    <th>وحدة القياس</th>
+                    <th>سعر الوحدة</th>
+                    <th>تاريخ الإضافة</th>
+                    <th>تاريخ الانتهاء</th>
+                    <th>الحالة</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for product in area_item.products %}
+                <tr class="{% if product.is_available and product.expiration_date <= now.date %}expired{% elif not product.is_available %}unavailable{% endif %}">
+                    <td>{{ product.id }}</td>
+                    <td>{{ product.name }}</td>
+                    <td>{{ product.crop.user.username }}</td>
+                    <td>{{ product.quantity }}</td>
+                    <td>{{ product.get_unit_display }}</td>
+                    <td>{{ product.unit_price|floatformat:2 }} ريال</td>
+                    <td>{{ product.created_at|date:"Y-m-d" }}</td>
+                    <td>{{ product.expiration_date|date:"Y-m-d" }}</td>
+                    <td>
+                        {% if product.is_available %}
+                            {% if product.expiration_date <= now.date %}
+                                منتهي الصلاحية
+                            {% else %}
+                                متوفر
+                            {% endif %}
+                        {% else %}
+                            غير متوفر
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% else %}
+        <p>لا توجد منتجات متاحة في هذه المنطقة</p>
+        {% endif %}
+    </div>
+    {% endfor %}
+
+    <!-- قسم الإجماليات -->
+    <div class="summary-section">
+        <h3 class="summary-title">إجماليات المنتجات</h3>
+        <table class="summary-table">
+            <tr>
+                <th>النوع</th>
+                <th>العدد</th>
+            </tr>
+            <tr>
+                <td>إجمالي المنتجات</td>
+                <td class="summary-value">{{ total_products }}</td>
+            </tr>
+            <tr>
+                <td>المنتجات المتوفرة</td>
+                <td class="summary-value">{{ available_products }}</td>
+            </tr>
+            <tr>
+                <td>المنتجات المتوفرة منتهية الصلاحية</td>
+                <td class="summary-value">{{ expired_products }}</td>
+            </tr>
+            <tr>
+                <td>المنتجات غير المتوفرة</td>
+                <td class="summary-value">{{ unavailable_products }}</td>
+            </tr>
+        </table>
+    </div>
+</body>
+</html>

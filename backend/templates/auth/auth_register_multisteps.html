@@ -1,0 +1,279 @@
+{% extends layout_path %}
+
+{% load static %}
+{% load i18n %}
+
+{% block title %}إنشاء حساب جديد{% endblock %}
+
+{% block vendor_css %}
+{{ block.super }}
+<link rel="stylesheet" href="{% static 'vendor/libs/select2/select2.css' %}" />
+<link rel="stylesheet" href="{% static 'vendor/css/pages/page-auth.css' %}" />
+<style>
+  .select2-container--default .select2-selection--single {
+      height: 56px;
+      padding: 12px 16px;
+  }
+  .select2-container--default .select2-selection--single .select2-selection__arrow {
+      height: 54px;
+  }
+  .select2-container--default .select2-results__option {
+      padding: 10px;
+      text-align: right;
+  }
+  .error-message {
+      color: #ff3e1d;
+      font-size: 0.875rem;
+      margin-top: 0.25rem;
+  }
+  .is-invalid {
+      border-color: #ff3e1d !important;
+  }
+  .form-password-toggle .input-group-text {
+      cursor: pointer;
+  }
+</style>
+{% endblock vendor_css %}
+
+{% block vendor_js %}
+{{ block.super }}
+<script src="{% static 'vendor/libs/select2/select2.js' %}"></script>
+<script>
+  document.addEventListener('DOMContentLoaded', function() {
+      // تهيئة حقول select2
+    $('.select2').select2({
+        placeholder: "اختر من القائمة",
+        allowClear: true,
+        language: {
+            noResults: function() {
+                return "لا توجد نتائج";
+            }
+        }
+    });
+    
+
+    // تحديث المناطق عند تغيير المحافظة
+    const governorateSelect = document.getElementById('governorate');
+    if (governorateSelect) {
+        governorateSelect.addEventListener('change', function() {
+            const governorateId = this.value;
+            const areaSelect = document.getElementById('area');
+            
+            if (governorateId) {
+                fetch(`/get-areas/?governorate_id=${governorateId}`)
+                    .then(response => {
+                        if (!response.ok) {
+                            throw new Error('Network response was not ok');
+                        }
+                        return response.json();
+                    })
+                    .then(data => {
+                        // حفظ القيمة المحددة حالياً إن وجدت
+                        const currentSelectedValue = areaSelect.value;
+                        
+                        // تحديث قائمة المناطق
+                        areaSelect.innerHTML = '<option value="">اختر المنطقة</option>';
+                        data.areas.forEach(area => {
+                            const option = document.createElement('option');
+                            option.value = area.id;
+                            option.textContent = area.area_name;
+                            areaSelect.appendChild(option);
+                        });
+                        
+                        // إعادة تحديد القيمة السابقة إن كانت موجودة في النتائج الجديدة
+                        if (currentSelectedValue && data.areas.some(area => area.id.toString() === currentSelectedValue)) {
+                            areaSelect.value = currentSelectedValue;
+                        }
+                        
+                        // إعادة تهيئة select2 بعد التحديث
+                        $(areaSelect).trigger('change.select2');
+                    })
+                    .catch(error => {
+                        console.error('Error fetching areas:', error);
+                        areaSelect.innerHTML = '<option value="">اختر المنطقة</option>';
+                        $(areaSelect).trigger('change.select2');
+                    });
+            } else {
+                areaSelect.innerHTML = '<option value="">اختر المنطقة</option>';
+                $(areaSelect).trigger('change.select2');
+            }
+        });
+        
+        // تشغيل حدث change مباشرة إذا كانت هناك محافظة محددة مسبقاً
+        if (governorateSelect.value) {
+            governorateSelect.dispatchEvent(new Event('change'));
+        }
+    }
+    
+    // إظهار/إخفاء كلمة المرور
+    document.querySelectorAll('.form-password-toggle .input-group-text').forEach(toggle => {
+        toggle.addEventListener('click', function() {
+            const input = this.closest('.input-group-merge').querySelector('input');
+            const icon = this.querySelector('i');
+            
+            if (input.type === 'password') {
+                input.type = 'text';
+                icon.classList.replace('ri-eye-off-line', 'ri-eye-line');
+            } else {
+                input.type = 'password';
+                icon.classList.replace('ri-eye-line', 'ri-eye-off-line');
+            }
+        });
+    });
+  });
+</script>
+{% endblock vendor_js %}
+
+{% block content %}
+
+<div class="authentication-wrapper authentication-cover">
+  <!-- Logo -->
+  <a href="{% url 'index' %}" class="auth-cover-brand d-flex align-items-center gap-2">
+    <span class="app-brand-logo demo">{% include 'partials/logo.html' %}</span>
+    <span class="app-brand-text demo text-heading fw-semibold">{% get_theme_variables 'template_name' %}</span>
+  </a>
+  <!-- /Logo -->
+  <div class="authentication-inner row m-0">
+    <!-- Left Text -->
+    <div class="d-none d-lg-flex col-lg-3 align-items-center justify-content-center p-12 mt-12 mt-xxl-0">
+      <img src="{% static 'img/illustrations/auth-login-illustration-' %}{{ COOKIES.style|default:style }}.png" class="auth-cover-illustration w-80" alt="auth-illustration" data-app-light-img="illustrations/auth-login-illustration-light.png" data-app-dark-img="illustrations/auth-login-illustration-dark.png" />
+      <img src="{% static 'img/illustrations/auth-cover-login-mask-' %}{{ COOKIES.style|default:style }}.png" class="authentication-image" alt="mask" data-app-light-img="illustrations/auth-cover-login-mask-light.png" data-app-dark-img="illustrations/auth-cover-login-mask-dark.png" />    </div>
+    <!-- /Left Text -->
+    
+
+    <!-- Register Form -->
+    <div class="d-flex col-lg-9 align-items-center justify-content-center authentication-bg p-5">
+      <div class="w-px-700 mt-12 mt-lg-0 pt-lg-0 pt-4">
+        <h4 class="mb-2">استعد لثورة زراعية رقمية 🚀</h4>
+        <p class="mb-4">اجعل زراعتك وامورك الزراعية سهلة وممتعة!</p>
+        
+        <form method="POST" action="{% url 'register' %}" class="mb-3">
+          {% csrf_token %}
+          
+          <div class="row g-3">
+            <!-- اسم المستخدم -->
+            <div class="col-md-6">
+              <div class="form-floating form-floating-outline">
+                <input type="text" name="username" id="username" class="form-control {% if errors.username %}is-invalid{% endif %}" 
+                       value="{{ form_data.username }}" placeholder="اسم المستخدم" required />
+                <label for="username">اسم المستخدم</label>
+                {% if errors.username %}<div class="error-message">{{ errors.username }}</div>{% endif %}
+              </div>
+            </div>
+            
+            <!-- البريد الإلكتروني -->
+            <div class="col-md-6">
+              <div class="form-floating form-floating-outline">
+                <input type="email" name="email" id="email" class="form-control {% if errors.email %}is-invalid{% endif %}" 
+                       value="{{ form_data.email }}" placeholder="البريد الإلكتروني" required />
+                <label for="email">البريد الإلكتروني</label>
+                {% if errors.email %}<div class="error-message">{{ errors.email }}</div>{% endif %}
+              </div>
+            </div>
+            
+            <!-- رقم الهاتف -->
+            <div class="col-md-6">
+              <div class="form-floating form-floating-outline">
+                <input type="tel" name="phone_number" id="phone_number" class="form-control {% if errors.phone_number %}is-invalid{% endif %}" 
+                       value="{{ form_data.phone_number }}" placeholder="رقم الهاتف" required />
+                <label for="phone_number">رقم الهاتف</label>
+                {% if errors.phone_number %}<div class="error-message">{{ errors.phone_number }}</div>{% endif %}
+              </div>
+            </div>
+            
+            <!-- نوع المستخدم -->
+            <div class="col-md-6">
+              <div class="form-floating form-floating-outline">
+                <select name="user_type" id="user_type" class="form-select {% if errors.user_type %}is-invalid{% endif %}" required>
+                  <option value="">اختر نوع المستخدم</option>
+                  {% for value, label in user_types %}
+                    <option value="{{ value }}" {% if form_data.user_type == value %}selected{% endif %}>
+                      {{ label }}
+                    </option>
+                  {% endfor %}
+                </select>
+                <label for="user_type">نوع المستخدم</label>
+                {% if errors.user_type %}<div class="error-message">{{ errors.user_type }}</div>{% endif %}
+              </div>
+            </div>
+
+            <!-- المحافظة -->
+            <div class="col-md-6">
+              <div class="form-floating form-floating-outline">
+                <select name="governorate" id="governorate" class="form-select {% if errors.governorate %}is-invalid{% endif %}" required>
+                  <option value="">اختر المحافظة</option>
+                  {% for governorate in governates %}
+                    <option value="{{ governorate.id }}" {% if form_data.governorate_id == governorate.id|stringformat:"s" %}selected{% endif %}>
+                      {{ governorate.gv_name }}
+                    </option>
+                  {% endfor %}
+                </select>
+                <label for="governorate">المحافظة</label>
+                {% if errors.governorate %}<div class="error-message">{{ errors.governorate }}</div>{% endif %}
+              </div>
+            </div>
+
+            <!-- المنطقة -->
+            <div class="col-md-6">
+              <div class="form-floating form-floating-outline">
+                <select name="area" id="area" class="form-select {% if errors.area %}is-invalid{% endif %}" required>
+                  <option value="">اختر المنطقة</option>
+                  {% for area in areas %}
+                    <option value="{{ area.id }}" {% if form_data.area_id == area.id|stringformat:"s" %}selected{% endif %}>
+                      {{ area.area_name }}
+                    </option>
+                  {% endfor %}
+                </select>
+                <label for="area">المنطقة</label>
+                {% if errors.area %}<div class="error-message">{{ errors.area }}</div>{% endif %}
+              </div>
+            </div>
+            
+            <!-- كلمة المرور -->
+            <div class="col-md-6 form-password-toggle">
+              <div class="input-group input-group-merge">
+                <div class="form-floating form-floating-outline">
+                  <input type="password" id="password" name="password" class="form-control {% if errors.password %}is-invalid{% endif %}" 
+                         placeholder="كلمة المرور" aria-describedby="password2" required />
+                  <label for="password">كلمة المرور</label>
+                </div>
+                <span class="input-group-text cursor-pointer" id="password2"><i class="ri-eye-off-line"></i></span>
+              </div>
+              {% if errors.password %}<div class="error-message">{{ errors.password }}</div>{% endif %}
+            </div>
+            
+            <!-- تأكيد كلمة المرور -->
+            <div class="col-md-6 form-password-toggle">
+              <div class="input-group input-group-merge">
+                <div class="form-floating form-floating-outline">
+                  <input type="password" id="confirm_password" name="confirm_password" class="form-control {% if errors.confirm_password %}is-invalid{% endif %}" 
+                         placeholder="تأكيد كلمة المرور" aria-describedby="confirmPassword2" required />
+                  <label for="confirm_password">تأكيد كلمة المرور</label>
+                </div>
+                <span class="input-group-text cursor-pointer" id="confirmPassword2"><i class="ri-eye-off-line"></i></span>
+              </div>
+              {% if errors.confirm_password %}<div class="error-message">{{ errors.confirm_password }}</div>{% endif %}
+            </div>
+            
+            <!-- زر التسجيل -->
+            <div class="col-12">
+              <button class="btn btn-success w-100" type="submit">
+                <span class="me-2">إنشاء الحساب</span>
+                <i class="ri-account-circle-line ri-16px"></i>
+              </button>
+            </div>
+          </div>
+        </form>
+        
+        <p class="text-center">
+          <span>لديك حساب بالفعل؟</span>
+          <a href="{% url 'login' %}">
+            <span>سجل الدخول</span>
+          </a>
+        </p>
+      </div>
+    </div>
+    <!-- /Register Form -->
+  </div>
+</div>
+{% endblock %}

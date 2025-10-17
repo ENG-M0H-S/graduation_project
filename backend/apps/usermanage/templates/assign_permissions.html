@@ -1,0 +1,133 @@
+{% extends layout_path %}
+{% load i18n %}
+
+{% block title %}إسناد الصلاحيات للمجموعة: {{ group.name }}{% endblock %}
+
+{% block content %}
+<div class="container mt-4">
+  <div class="card mt-3" style="padding: 10px 10px 10px 10px;">
+    
+    <div class="table-responsive text-nowrap">
+      <div >
+      <h5 class="mb-4">Role Permissions</h5>
+      <input type="checkbox" id="selectAll" onclick="toggleAll(this)">
+      <label for="selectAll">تحديد الكل</label>
+    </div>
+  </div>
+  <form id="permissionsForm">
+    <table class="table table-hover">
+      <thead>
+        <tr>
+          <th class="text-start">الوحدة / الجدول</th>
+          <th>عرض</th>
+          <th>إضافة</th>
+          <th>تعديل</th>
+          <th>حذف</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for module, perms in permissions_by_module.items %}
+        <tr>
+          <td class="text-start">{{ module }}</td>
+          <td>
+            {% if perms.read %}
+              <input type="checkbox" name="permissions" value="{{ perms.read.id }}"
+                     {% if perms.read in group_permissions %}checked{% endif %}>
+            {% endif %}
+          </td>
+          <td>
+            {% if perms.create %}
+              <input type="checkbox" name="permissions" value="{{ perms.create.id }}"
+                     {% if perms.create in group_permissions %}checked{% endif %}>
+            {% endif %}
+          </td>
+          <td>
+            {% if perms.write %}
+              <input type="checkbox" name="permissions" value="{{ perms.write.id }}"
+                     {% if perms.write in group_permissions %}checked{% endif %}>
+            {% endif %}
+          </td>
+          <td>
+            {% if perms.delete %}
+              <input type="checkbox" name="permissions" value="{{ perms.delete.id }}"
+                     {% if perms.delete in group_permissions %}checked{% endif %}>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+
+    <div class="d-flex justify-content-start mt-4 mb-4">
+      <button type="button" class="btn btn-primary me-2" onclick="savePermissions()">حفظ</button>
+    </div>
+  </form>
+</div>
+</div>
+
+<script>
+function toggleAll(source) {
+  const checkboxes = document.querySelectorAll('input[name="permissions"]');
+  checkboxes.forEach(cb => cb.checked = source.checked);
+}
+
+function savePermissions() {
+  const checkedBoxes = document.querySelectorAll('input[name="permissions"]:checked');
+  const selectedPermissions = Array.from(checkedBoxes).map(cb => cb.value);
+
+  fetch("", {
+    method: "POST",
+    headers: {
+      'Content-Type': 'application/json',
+      'X-CSRFToken': '{{ csrf_token }}',
+    },
+    body: JSON.stringify({
+      permissions: selectedPermissions,
+    }),
+  })
+  .then(response => response.json())
+  .then(data => {
+    if (data.success) {
+      alert("تم حفظ الصلاحيات بنجاح!");
+    } else {
+      alert("حدث خطأ أثناء الحفظ.");
+    }
+  });
+}
+</script>
+{% endblock content %}
+
+{% block vendor_css %}
+<style>
+.permissions-table {
+  color: white;
+  border-radius: 10px;
+  padding: 20px;
+}
+
+.permissions-table th,
+.permissions-table td {
+  text-align: center;
+  vertical-align: middle;
+}
+
+.permissions-table th {
+  color: #b0b3c6;
+}
+
+.form-check-input {
+  margin-top: 0 !important;
+}
+
+.btn-primary {
+  background-color: #5b6ef6;
+  border: none;
+}
+
+.btn-secondary {
+  background-color: transparent;
+  color: #ccc;
+  border: 1px solid #555;
+}
+</style>
+{% endblock vendor_css %}

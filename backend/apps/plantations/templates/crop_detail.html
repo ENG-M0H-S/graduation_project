@@ -1,0 +1,344 @@
+{% extends layout_path %}
+{% load static %}
+{% load i18n %}
+
+{% block title %}تفاصيل المحصول{% endblock %}
+
+{% block content %}
+<div class="container">
+  <div class="row justify-content-center mb-4">
+    <div class="col-12 col-md-10 col-lg-8">
+      <div class="card shadow-sm p-3 p-md-4">
+        <!-- Header Section - Responsive Image & Text -->
+        <div class="d-flex flex-column flex-md-row align-items-center mb-4">
+          <!-- Image - Centered on mobile -->
+          <img src="{% if crop.plant.image %}{{ crop.plant.image.url }}{% else %}https://via.placeholder.com/150{% endif %}" 
+               alt="{{ crop.plant.plant_name }}" 
+               class="mb-3 mb-md-0 me-md-4 rounded" 
+               width="120" height="120"
+               style="object-fit: cover;">
+          
+          <!-- Text Content -->
+          <div class="text-center text-md-start">
+            <h4 class="mb-2">{{ crop.crop_name }}</h4>
+            <p class="mb-1"><strong>النبات:</strong> {{ crop.plant.plant_name }}</p>
+            <p class="text-muted mb-1">تاريخ الزراعة: {{ crop.planting_date|date:"Y-m-d" }}</p>
+            <p class="text-muted mb-0">الحالة: <span class="badge bg-{% if crop.status == 'growing' %}success{% elif crop.status == 'harvested' %}info{% else %}danger{% endif %}">
+              {{ crop.get_status_display }}
+            </span></p>
+          </div>
+        </div>
+
+        <hr class="my-3">
+
+        {% if crop.status == 'growing' %}
+        <!-- Dates Section - Responsive Grid -->
+        <div class="row g-3 text-center mb-4">
+            <div class="col-12 col-sm-4">
+              <div class="p-2 bg-light rounded">
+                <p class="mb-1 small text-muted">موعد الري القادم</p>
+                <strong id="next-watering-date">{{ crop.next_watering_date|date:"Y-m-d" }}</strong>
+                <p class="text-muted small mb-0" id="water-days-left">({{ water_days_left }} يوم متبقي)</p>
+              </div>
+            </div>
+            
+            <div class="col-12 col-sm-4">
+              <div class="p-2 bg-light rounded">
+                <p class="mb-1 small text-muted">موعد التسميد القادم</p>
+                <strong id="next-fertilization-date">{{ crop.next_fertilization_date|date:"Y-m-d" }}</strong>
+                <p class="text-muted small mb-0" id="fertilizer-days-left">({{ fertilizer_days_left }} يوم متبقي)</p>
+              </div>
+            </div>
+            
+            <div class="col-12 col-sm-4">
+              <div class="p-2 bg-light rounded">
+                <p class="mb-1 small text-muted">موعد الحصاد</p>
+                <strong id="harvest-date">{{ crop.harvest_date|date:"Y-m-d" }}</strong>
+                <p class="text-muted small mb-0" id="harvest-days-left">({{ harvest_days_left }} يوم متبقي)</p>
+              </div>
+            </div>
+        </div>
+
+        <!-- Action Buttons - Responsive -->
+        <div class="d-flex flex-wrap justify-content-center gap-2">
+            <button class="btn btn-outline-primary water-btn flex-grow-1 flex-md-grow-0" data-crop-id="{{ crop.id }}">
+              <i class="fas fa-tint me-1"></i> ري
+            </button>
+            
+            <button class="btn btn-outline-success fertilizer-btn flex-grow-1 flex-md-grow-0" data-crop-id="{{ crop.id }}">
+              <i class="fas fa-seedling me-1"></i> تسميد
+            </button>
+            
+            <button class="btn btn-outline-warning harvest-btn flex-grow-1 flex-md-grow-0" data-crop-id="{{ crop.id }}" data-bs-toggle="modal" data-bs-target="#harvestModal">
+              <i class="fas fa-sickle me-1"></i> حصاد
+            </button>
+            
+            <button class="btn btn-outline-danger fail-btn flex-grow-1 flex-md-grow-0" data-crop-id="{{ crop.id }}">
+              <i class="fas fa-times-circle me-1"></i> تلف
+            </button>
+        </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <!-- مودال الحصاد -->
+  <div class="modal fade" id="harvestModal" tabindex="-1" aria-labelledby="harvestModalLabel" aria-hidden="true">
+      <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+          <form method="post" action="{% url 'harvest_crop' crop.id %}" id="harvestForm">
+            {% csrf_token %}
+            <div class="modal-header">
+              <h5 class="modal-title" id="harvestModalLabel">تفاصيل الحصاد</h5>
+              <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="إغلاق"></button>
+            </div>
+            <div class="modal-body">
+              <div class="mb-3">
+                <label for="quantity" class="form-label">الكمية المحصودة</label>
+                <input type="number" class="form-control" name="quantity" id="quantity" required min="1">
+              </div>
+              <div class="mb-3">
+                <label for="unit" class="form-label">الوحدة</label>
+                <select class="form-control" name="unit" id="unit" required>
+                  <option value="kg">كيلو</option>
+                  <option value="box">سلة</option>
+                  <option value="bundle">ربطة</option>
+                  <option value="cup">قدح</option>
+                  <option value="bag">كيس</option>
+                </select>
+              </div>
+              <div class="mb-3">
+                <label for="unit_price" class="form-label">سعر الوحدة</label>
+                <input type="number" class="form-control" name="unit_price" id="unit_price" required min="0.1" step="0.1">
+              </div>
+            </div>
+            <div class="modal-footer">
+              <button type="submit" class="btn btn-warning">تأكيد الحصاد</button>
+              <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">إلغاء</button>
+            </div>
+          </form>
+        </div>
+      </div>
+  </div>
+  
+  <!-- مودال تأكيد التلف -->
+  <div class="modal fade" id="confirmFailModal" tabindex="-1" aria-labelledby="confirmFailModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title" id="confirmFailModalLabel">تأكيد تلف المحصول</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="إغلاق"></button>
+        </div>
+        <div class="modal-body">
+          <p>هل أنت متأكد من أنك تريد تسجيل تلف هذا المحصول؟</p>
+          <p class="text-danger">هذا الإجراء لا يمكن التراجع عنه!</p>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">إلغاء</button>
+          <button type="button" class="btn btn-danger" id="confirmFailButton">تأكيد التلف</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  
+  <!-- مكان ظهور الاشعارات -->
+  <div id="toastContainer" style="position: fixed; top: 20px; right: 20px; z-index: 1100;"></div>
+</div>  
+{% endblock %}
+
+{% block vendor_js %}
+<script>
+  // دالة مساعدة للحصول على قيمة الكوكي
+  function getCookie(name) {
+    let cookieValue = null;
+    if (document.cookie && document.cookie !== '') {
+      const cookies = document.cookie.split(';');
+      for (let i = 0; i < cookies.length; i++) {
+        const cookie = cookies[i].trim();
+        if (cookie.substring(0, name.length + 1) === (name + '=')) {
+          cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+          break;
+        }
+      }
+    }
+    return cookieValue;
+  }
+
+  // دالة لعرض الإشعارات
+  function showToast(message, type = 'info') {
+    const toastContainer = document.getElementById('toastContainer');
+    if (!toastContainer) return;
+    
+    const toastId = 'toast-' + Date.now();
+    const toast = document.createElement('div');
+    toast.id = toastId;
+    toast.className = `toast show align-items-center text-white bg-${type}`;
+    toast.role = 'alert';
+    toast.style.minWidth = '250px';
+    toast.innerHTML = `
+      <div class="d-flex">
+        <div class="toast-body">
+          <i class="fas ${getToastIcon(type)} me-2"></i>
+          ${message}
+        </div>
+        <button type="button" class="btn-close btn-close-white me-2 m-auto" 
+                onclick="document.getElementById('${toastId}').remove()"></button>
+      </div>
+    `;
+    
+    toastContainer.appendChild(toast);
+    
+    setTimeout(() => {
+      const toastElement = document.getElementById(toastId);
+      if (toastElement) {
+        toastElement.classList.remove('show');
+        setTimeout(() => toastElement.remove(), 300);
+      }
+    }, 5000);
+  }
+
+  function getToastIcon(type) {
+    const icons = {
+      'success': 'fa-check-circle',
+      'danger': 'fa-exclamation-circle',
+      'warning': 'fa-exclamation-triangle',
+      'info': 'fa-info-circle'
+    };
+    return icons[type] || 'fa-info-circle';
+  }
+
+  // دالة لتحديث التواريخ في الصفحة
+  function updateDates(data, type) {
+    if (type === 'watering') {
+      document.querySelector('#next-watering-date').textContent = data.new_date;
+      document.querySelector('#water-days-left').textContent = `(${data.water_days_left} يوم متبقي)`;
+    }
+    else if (type === 'fertilization') {
+      document.querySelector('#next-fertilization-date').textContent = data.new_date;
+      document.querySelector('#fertilizer-days-left').textContent = `(${data.fertilizer_days_left} يوم متبقي)`;
+    }
+  }
+
+  // معالجة الأزرار عند تحميل الصفحة
+  document.addEventListener('DOMContentLoaded', function() {
+    const csrfToken = getCookie('csrftoken');
+    
+    // معالجة زر الري
+    document.querySelector('.water-btn')?.addEventListener('click', function(e) {
+      e.preventDefault();
+      const cropId = this.dataset.cropId;
+      
+      fetch(`/crop/${cropId}/watering/`, {
+        method: 'POST',
+        headers: {
+          'X-CSRFToken': csrfToken,
+          'X-Requested-With': 'XMLHttpRequest'
+        }
+      })
+      .then(response => response.json())
+      .then(data => {
+        showToast(data.message, data.status);
+        if (data.status === 'success') {
+          updateDates(data, 'watering');
+        }
+      })
+      .catch(error => {
+        showToast('حدث خطأ أثناء الاتصال بالخادم', 'danger');
+        console.error('Error:', error);
+      });
+    });
+
+    // معالجة زر التسميد
+    document.querySelector('.fertilizer-btn')?.addEventListener('click', function(e) {
+      e.preventDefault();
+      const cropId = this.dataset.cropId;
+      
+      fetch(`/crop/${cropId}/fertilization/`, {
+        method: 'POST',
+        headers: {
+          'X-CSRFToken': csrfToken,
+          'X-Requested-With': 'XMLHttpRequest'
+        }
+      })
+      .then(response => response.json())
+      .then(data => {
+        showToast(data.message, data.status);
+        if (data.status === 'success') {
+          updateDates(data, 'fertilization');
+        }
+      })
+      .catch(error => {
+        showToast('حدث خطأ أثناء الاتصال بالخادم', 'danger');
+        console.error('Error:', error);
+      });
+    });
+
+    // معالجة زر الحصاد
+    document.querySelector('.harvest-btn')?.addEventListener('click', function(e) {
+      // هذا الزر يفتح المودال فقط
+      // المعالجة الفعلية تتم عند إرسال النموذج
+    });
+
+    // معالجة نموذج الحصاد
+    document.getElementById('harvestForm')?.addEventListener('submit', function(e) {
+      e.preventDefault();
+      const cropId = document.querySelector('.harvest-btn').dataset.cropId;
+      const formData = new FormData(this);
+      
+      fetch(`/crop/${cropId}/harvest/`, {
+        method: 'POST',
+        body: formData,
+        headers: {
+          'X-CSRFToken': csrfToken,
+          'X-Requested-With': 'XMLHttpRequest'
+        }
+      })
+      .then(response => response.json())
+      .then(data => {
+        showToast(data.message, data.status);
+        if (data.status === 'success') {
+          setTimeout(() => location.reload(), 1500);
+        }
+      })
+      .catch(error => {
+        showToast('حدث خطأ أثناء الاتصال بالخادم', 'danger');
+        console.error('Error:', error);
+      });
+    });
+
+    // معالجة زر التلف
+    document.querySelector('.fail-btn')?.addEventListener('click', function(e) {
+      e.preventDefault();
+      const confirmModal = new bootstrap.Modal(document.getElementById('confirmFailModal'));
+      confirmModal.show();
+    });
+
+    // تأكيد التلف
+    document.getElementById('confirmFailButton')?.addEventListener('click', function() {
+      const cropId = document.querySelector('.fail-btn').dataset.cropId;
+      
+      fetch(`/crop/${cropId}/fail/`, {
+        method: 'POST',
+        headers: {
+          'X-CSRFToken': csrfToken,
+          'X-Requested-With': 'XMLHttpRequest'
+        }
+      })
+      .then(response => response.json())
+      .then(data => {
+        showToast(data.message, data.success ? 'success' : 'danger');
+        if (data.success) {
+          setTimeout(() => location.reload(), 1500);
+        }
+      })
+      .catch(error => {
+        showToast('حدث خطأ أثناء الاتصال بالخادم', 'danger');
+        console.error('Error:', error);
+      })
+      .finally(() => {
+        bootstrap.Modal.getInstance(document.getElementById('confirmFailModal')).hide();
+      });
+    });
+  });
+</script>
+{% endblock %}

@@ -1,0 +1,183 @@
+{% extends layout_path %}
+
+{% load i18n %}
+
+{% block title %}سجل العمليات{% endblock title %}
+
+{% block content %}
+<div class="card">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <h5 class="mb-0">تفاصيل العمليات</h5>
+        <div class="d-flex">
+            <input type="text" id="logSearch" class="form-control form-control-sm w-auto me-2" placeholder="بحث...">
+            <button class="btn btn-sm btn-outline-secondary" id="exportBtn">
+                <i class="ri-download-line"></i> تصدير Excel
+            </button>
+        </div>
+    </div>
+    
+    <div class="table-responsive">
+        <table class="table table-hover table-bordered" id="logsTable" style="text-align: center">
+            <thead class="table-light">
+                <tr>
+                    <th style="width: 12%">التاريخ والوقت</th>
+                    <th style="width: 10%">المستخدم</th>
+                    <th style="width: 12%">الجدول</th>
+                    <th style="width: 8%">الإجراء</th>
+                    <th style="width: 58%">
+                        <div class="d-flex justify-content-between">
+                            <span style="width: 30%">الحقل</span>
+                            <span style="width: 35%">مِن</span>
+                            <span style="width: 35%">إلى</span>
+                        </div>
+                    </th>
+                </tr>
+            </thead>
+            
+            <tbody class="table-border-bottom-0">
+                {% for entry in log_entries %}
+                <tr class="log-entry" data-entry-id="{{ entry.id }}">
+                    <td rowspan="{{ entry.changes.items|length|add:1 }}">
+                        <span class="d-block fw-medium">{{ entry.timestamp|date:"Y-m-d" }}</span>
+                        <small class="text-muted">{{ entry.timestamp|time:"H:i:s" }}</small>
+                    </td>
+                    <td rowspan="{{ entry.changes.items|length|add:1 }}">
+                        <span class="d-block">{{ entry.actor|truncatechars:15 }}</span>
+                        {% if entry.actor.get_full_name %}
+                        <small class="text-muted">{{ entry.actor.get_full_name|truncatechars:15 }}</small>
+                        {% endif %}
+                    </td>
+                    <td rowspan="{{ entry.changes.items|length|add:1 }}">{{ entry.content_type.name|truncatechars:20 }}</td>
+                    <td rowspan="{{ entry.changes.items|length|add:1 }}">
+                        <span class="badge 
+                            {% if entry.action == 0 %}bg-label-info
+                            {% elif entry.action == 1 %}bg-label-success
+                            {% elif entry.action == 2 %}bg-label-danger
+                            {% else %}bg-label-warning
+                            {% endif %}">
+                            {{ entry.get_action_display }}
+                        </span>
+                    </td>
+                </tr>
+                {% for field, values in entry.changes.items %}
+                <tr class="log-detail" data-entry-id="{{ entry.id }}">
+                    <td>
+                        <div class="d-flex justify-content-between">
+                            <span style="width: 30%; text-align: right">{{ field }}</span>
+                            <span style="width: 35%; text-align: right" class="text-danger">{{ values.0|default:"-" }}</span>
+                            <span style="width: 35%; text-align: right" class="text-success">{{ values.1|default:"-" }}</span>
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+                {% empty %}
+                <tr>
+                    <td colspan="5" class="text-center py-4 text-muted">لا توجد عمليات مسجلة</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    
+    {% if is_paginated %}
+    <div class="card-footer">
+        <div class="d-flex justify-content-center">
+            <nav aria-label="Page navigation">
+                <ul class="pagination">
+                    {% if page_obj.has_previous %}
+                    <li class="page-item">
+                        <a class="page-link" href="?page={{ page_obj.previous_page_number }}" aria-label="Previous">
+                            <span aria-hidden="true">&laquo;</span>
+                        </a>
+                    </li>
+                    {% endif %}
+                    
+                    {% for num in page_obj.paginator.page_range %}
+                    {% if page_obj.number == num %}
+                    <li class="page-item active"><a class="page-link" href="#">{{ num }}</a></li>
+                    {% else %}
+                    <li class="page-item"><a class="page-link" href="?page={{ num }}">{{ num }}</a></li>
+                    {% endif %}
+                    {% endfor %}
+                    
+                    {% if page_obj.has_next %}
+                    <li class="page-item">
+                        <a class="page-link" href="?page={{ page_obj.next_page_number }}" aria-label="Next">
+                            <span aria-hidden="true">&raquo;</span>
+                        </a>
+                    </li>
+                    {% endif %}
+                </ul>
+            </nav>
+        </div>
+    </div>
+    {% endif %}
+</div>
+
+<!-- نموذج مخفي لتصدير البيانات -->
+<form id="exportForm" method="post" action="{% url 'export_logs' %}" style="display: none;">
+    {% csrf_token %}
+    <input type="hidden" name="filter" id="exportFilter">
+</form>
+{% endblock %}
+
+{% block vendor_js %}
+<script src="https://cdn.sheetjs.com/xlsx-0.19.3/package/dist/xlsx.full.min.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // وظيفة البحث المحسنة
+    const searchInput = document.getElementById('logSearch');
+    searchInput.addEventListener('keyup', function() {
+        const filter = this.value.toLowerCase();
+        const rows = document.querySelectorAll('#logsTable tbody tr');
+        
+        // إخفاء جميع الصفوف أولاً
+        rows.forEach(row => row.style.display = 'none');
+        
+        if (filter === '') {
+            // إذا كان حقل البحث فارغاً، عرض كل الصفوف
+            rows.forEach(row => row.style.display = '');
+            return;
+        }
+        
+        // البحث في الصفوف الرئيسية
+        document.querySelectorAll('.log-entry').forEach(row => {
+            const text = row.textContent.toLowerCase();
+            if (text.includes(filter)) {
+                // عرض الصف الرئيسي وكل الصفوف المرتبطة به
+                const entryId = row.dataset.entryId;
+                document.querySelectorAll(`[data-entry-id="${entryId}"]`).forEach(
+                    relatedRow => relatedRow.style.display = ''
+                );
+            }
+        });
+        
+        // البحث في تفاصيل الصفوف
+        document.querySelectorAll('.log-detail').forEach(row => {
+            const text = row.textContent.toLowerCase();
+            if (text.includes(filter)) {
+                // عرض الصف التفصيلي والصف الرئيسي المرتبط به
+                const entryId = row.dataset.entryId;
+                document.querySelectorAll(`[data-entry-id="${entryId}"]`).forEach(
+                    relatedRow => relatedRow.style.display = ''
+                );
+            }
+        });
+    });
+    
+    // وظيفة التصدير إلى Excel
+    document.getElementById('exportBtn').addEventListener('click', function() {
+        // طريقة 1: التصدير من الخادم (مفضلة للبيانات الكبيرة)
+        document.getElementById('exportFilter').value = document.getElementById('logSearch').value;
+        document.getElementById('exportForm').submit();
+        
+        /*
+        // طريقة 2: التصدير من العميل (للبيانات الصغيرة)
+        const table = document.getElementById('logsTable');
+        const workbook = XLSX.utils.table_to_book(table);
+        XLSX.writeFile(workbook, 'سجل_العمليات.xlsx');
+        */
+    });
+});
+</script>
+{% endblock %}

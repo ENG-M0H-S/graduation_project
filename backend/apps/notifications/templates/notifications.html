@@ -1,0 +1,393 @@
+{% extends layout_path %}
+{% load static %}
+{% load i18n %}
+
+{% block title %}إدارة الإشعارات{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <h5 class="mb-0">إدارة الإشعارات</h5>
+        
+    </div>
+    
+    <div class="card-body">
+        <div class="row mb-3">
+            <div class="col-md-4">
+                <input type="text" id="searchInput" class="form-control" placeholder="ابحث في الإشعارات...">
+            </div>
+            <div class="col-md-4">
+                <select class="form-select" id="typeFilter">
+                    <option value="">جميع الأنواع</option>
+                    <option value="transaction">معاملة</option>
+                    <option value="season">موسم</option>
+                    <option value="crop">محصول</option>
+                    <option value="general">عام</option>
+                </select>
+            </div>
+        </div>
+        
+        <div class="table-responsive">
+            <table class="table table-hover align-middle">
+                <thead class="table-light">
+                    <tr>
+                        <th width="80px">#</th>
+                        <th width="120px">النوع</th>
+                        <th>العنوان</th>
+                        <th>الرسالة</th>
+                        <th width="100px">الإجراءات</th>
+                    </tr>
+                </thead>
+                <tbody id="notificationsTable">
+                    {% for notification in notifications %}
+                    <tr id="row-{{ notification.id }}" class="notification-row">
+                        <td class="fw-semibold">{{ notification.id }}</td>
+                        <td>
+                            <span class="badge 
+                                {% if notification.notification_type == 'transaction' %}bg-label-primary
+                                {% elif notification.notification_type == 'season' %}bg-label-success
+                                {% elif notification.notification_type == 'crop' %}bg-label-warning
+                                {% else %}bg-label-info{% endif %}">
+                                {{ notification.get_notification_type_display }}
+                            </span>
+                        </td>
+                        <td>{{ notification.title }}</td>
+                        <td>
+                            <div class="d-flex align-items-center">
+                                <div class="flex-shrink-0 me-2">
+                                    <i class="ri-notification-2-line text-muted"></i>
+                                </div>
+                                <div class="flex-grow-1">
+                                    <span class="d-block">{{ notification.message|truncatechars:60 }}</span>
+                                    {% if notification.message|length > 60 %}
+                                    <small class="text-muted cursor-pointer" data-bs-toggle="tooltip" 
+                                           title="{{ notification.message }}">عرض المزيد</small>
+                                    {% endif %}
+                                </div>
+                            </div>
+                        </td>
+                        
+                        <td>
+                            <div class="d-flex gap-2">
+                                
+                                <button class="btn btn-sm btn-icon btn-outline-danger delete-notification"
+                                        data-notification-id="{{ notification.id }}">
+                                    <i class="ri-delete-bin-line"></i>
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="6" class="text-center py-4">
+                            <img src="{% static 'img/illustrations/no-data.svg' %}" alt="لا توجد بيانات" width="120" class="mb-3">
+                            <p class="text-muted">لا توجد إشعارات متاحة</p>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        
+        {% if is_paginated %}
+        <div class="card-footer d-flex justify-content-between align-items-center">
+            <div class="text-muted small">
+                عرض <span id="visibleCount">{{ notifications|length }}</span> من أصل {{ paginator.count }} إشعار
+            </div>
+            <nav aria-label="Page navigation">
+                <ul class="pagination pagination-sm mb-0">
+                    {% if page_obj.has_previous %}
+                    <li class="page-item">
+                        <a class="page-link" href="?page={{ page_obj.previous_page_number }}" aria-label="السابق">
+                            <span aria-hidden="true">&laquo;</span>
+                        </a>
+                    </li>
+                    {% endif %}
+                    
+                    {% for num in page_obj.paginator.page_range %}
+                    {% if page_obj.number == num %}
+                    <li class="page-item active"><a class="page-link" href="#">{{ num }}</a></li>
+                    {% else %}
+                    <li class="page-item"><a class="page-link" href="?page={{ num }}">{{ num }}</a></li>
+                    {% endif %}
+                    {% endfor %}
+                    
+                    {% if page_obj.has_next %}
+                    <li class="page-item">
+                        <a class="page-link" href="?page={{ page_obj.next_page_number }}" aria-label="التالي">
+                            <span aria-hidden="true">&raquo;</span>
+                        </a>
+                    </li>
+                    {% endif %}
+                </ul>
+            </nav>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- نافذة إضافة/تعديل إشعار -->
+<div class="offcanvas offcanvas-end" tabindex="-1" id="offcanvasAddNotification">
+    <div class="offcanvas-header border-bottom">
+        <h5 class="offcanvas-title" id="offcanvasLabel">إضافة إشعار جديد</h5>
+        <button type="button" class="btn-close text-reset" data-bs-dismiss="offcanvas"></button>
+    </div>
+    <div class="offcanvas-body">
+        <form id="notificationForm" class="needs-validation" novalidate>
+            {% csrf_token %}
+            <input type="hidden" id="notificationId" name="notificationId">
+            
+            <div class="mb-3">
+                <label for="notificationType" class="form-label">نوع الإشعار <span class="text-danger">*</span></label>
+                <select class="form-select" id="notificationType" name="notification_type" required>
+                    <option value="">اختر النوع</option>
+                    <option value="transaction">معاملة</option>
+                    <option value="season">موسم</option>
+                    <option value="crop">محصول</option>
+                    <option value="general">عام</option>
+                </select>
+                <div class="invalid-feedback">يرجى اختيار نوع الإشعار</div>
+            </div>
+
+            <div class="mb-3">
+                <label for="notificationTitle" class="form-label">العنوان <span class="text-danger">*</span></label>
+                <select class="form-select" id="notificationTitle" name="title" required>
+                    <option value="">اختر العنوان</option>
+                </select>
+                <div class="invalid-feedback">يرجى اختيار عنوان الإشعار</div>
+            </div>
+
+            <div class="mb-3">
+                <label for="notificationMessage" class="form-label">الرسالة <span class="text-danger">*</span></label>
+                <textarea class="form-control" id="notificationMessage" name="message" rows="4" required></textarea>
+                <div class="invalid-feedback">يرجى إدخال محتوى الإشعار</div>
+                <div class="form-text">الحد الأقصى 255 حرف</div>
+            </div>
+
+            <div class="d-flex justify-content-end gap-2 mt-4">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="offcanvas">إلغاء</button>
+                <button type="submit" class="btn btn-primary" id="submitBtn">حفظ</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Modal تأكيد الحذف -->
+<div class="modal fade" id="confirmDeleteModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">تأكيد الحذف</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <p>هل أنت متأكد من رغبتك في حذف هذا الإشعار؟</p>
+                <p class="text-danger">لا يمكن التراجع عن هذا الإجراء!</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">إلغاء</button>
+                <button type="button" class="btn btn-danger" id="confirmDelete">حذف</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block vendor_js %}
+<script>
+document.addEventListener("DOMContentLoaded", function() {
+    // تهيئة الأدوات المساعدة
+    const tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'));
+    const tooltipList = tooltipTriggerList.map(function (tooltipTriggerEl) {
+        return new bootstrap.Tooltip(tooltipTriggerEl);
+    });
+    
+    // بيانات العناوين حسب النوع
+    const titleOptions = {
+        transaction: ["إيداع ناجح", "سحب مبلغ", "تحويل بين الحسابات", "فشل معاملة"],
+        season: ["بداية الموسم", "نهاية الموسم", "تذكير بالري", "تذكير بالتسميد"],
+        crop: ["موعد الزراعة", "موعد الري", "موعد التسميد", "موعد الحصاد"],
+        general: ["تحديث النظام", "صيانة مجدولة", "إشعار عام", "تنبيه أمني"]
+    };
+    
+    // تحديث العناوين عند تغيير النوع
+    const notificationType = document.getElementById("notificationType");
+    const notificationTitle = document.getElementById("notificationTitle");
+    
+    notificationType.addEventListener("change", function() {
+        const selectedType = this.value;
+        notificationTitle.innerHTML = '<option value="">اختر العنوان</option>';
+        
+        if (selectedType && titleOptions[selectedType]) {
+            titleOptions[selectedType].forEach(option => {
+                const newOption = document.createElement("option");
+                newOption.value = option;
+                newOption.textContent = option;
+                notificationTitle.appendChild(newOption);
+            });
+        }
+    });
+    
+    // فتح Offcanvas للتعديل
+    document.querySelectorAll('.edit-notification').forEach(btn => {
+        btn.addEventListener('click', function() {
+            const offcanvas = new bootstrap.Offcanvas(document.getElementById('offcanvasAddNotification'));
+            const notificationId = this.dataset.notificationId;
+            
+            document.getElementById('offcanvasLabel').textContent = "تعديل الإشعار";
+            document.getElementById('submitBtn').textContent = "تحديث";
+            document.getElementById('notificationId').value = notificationId;
+            document.getElementById('notificationType').value = this.dataset.notificationType;
+            document.getElementById('notificationMessage').value = this.dataset.message;
+            
+            // تحديث قائمة العناوين
+            const selectedType = this.dataset.notificationType;
+            notificationTitle.innerHTML = '<option value="">اختر العنوان</option>';
+            
+            if (selectedType && titleOptions[selectedType]) {
+                titleOptions[selectedType].forEach(option => {
+                    const newOption = document.createElement("option");
+                    newOption.value = option;
+                    newOption.textContent = option;
+                    notificationTitle.appendChild(newOption);
+                });
+            }
+            
+            document.getElementById('notificationTitle').value = this.dataset.title;
+            offcanvas.show();
+        });
+    });
+    
+    // تأكيد الحذف
+    let notificationToDelete = null;
+    const deleteModal = new bootstrap.Modal('#confirmDeleteModal');
+    
+    document.querySelectorAll('.delete-notification').forEach(btn => {
+        btn.addEventListener('click', function() {
+            notificationToDelete = this.dataset.notificationId;
+            deleteModal.show();
+        });
+    });
+    
+    document.getElementById('confirmDelete').addEventListener('click', function() {
+        if (notificationToDelete) {
+            const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]').value;
+            
+            fetch(`/notifications/delete/${notificationToDelete}/`, {
+                method: 'POST',
+                headers: { 
+                    'X-CSRFToken': csrfToken,
+                    'X-Requested-With': 'XMLHttpRequest'
+                }
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    document.getElementById(`row-${notificationToDelete}`).remove();
+                    updateVisibleCount();
+                    showToast('success', 'تم الحذف', 'تم حذف الإشعار بنجاح');
+                } else {
+                    showToast('error', 'خطأ', data.error || 'حدث خطأ أثناء الحذف');
+                }
+                deleteModal.hide();
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                showToast('error', 'خطأ', 'حدث خطأ في الاتصال بالخادم');
+                deleteModal.hide();
+            });
+        }
+    });
+    
+    // البحث والتصفية
+    const searchInput = document.getElementById('searchInput');
+    const typeFilter = document.getElementById('typeFilter');
+    
+    function filterNotifications() {
+        const searchTerm = searchInput.value.toLowerCase();
+        const typeValue = typeFilter.value;
+        let visibleCount = 0;
+        
+        document.querySelectorAll('.notification-row').forEach(row => {
+            const typeMatch = !typeValue || row.querySelector('td:nth-child(2)').textContent.includes(typeFilter.options[typeFilter.selectedIndex].text);
+            const searchMatch = row.textContent.toLowerCase().includes(searchTerm);
+            
+            if (typeMatch && searchMatch) {
+                row.style.display = '';
+                visibleCount++;
+            } else {
+                row.style.display = 'none';
+            }
+        });
+        
+        document.getElementById('visibleCount').textContent = visibleCount;
+    }
+    
+    searchInput.addEventListener('input', filterNotifications);
+    typeFilter.addEventListener('change', filterNotifications);
+    
+    // إرسال النموذج
+    const notificationForm = document.getElementById('notificationForm');
+    
+    notificationForm.addEventListener('submit', function(e) {
+        e.preventDefault();
+        
+        if (!this.checkValidity()) {
+            e.stopPropagation();
+            this.classList.add('was-validated');
+            return;
+        }
+        
+        const formData = new FormData(this);
+        const isEdit = !!formData.get('notificationId');
+        const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]').value;
+        
+        fetch("{% url 'manage_notification' %}", {
+            method: 'POST',
+            headers: { 'X-CSRFToken': csrfToken },
+            body: formData
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                const offcanvas = bootstrap.Offcanvas.getInstance(document.getElementById('offcanvasAddNotification'));
+                offcanvas.hide();
+                
+                showToast('success', 'تم الحفظ', isEdit ? 'تم تحديث الإشعار بنجاح' : 'تم إضافة الإشعار بنجاح');
+                setTimeout(() => location.reload(), 1500);
+            } else {
+                let errorMsg = 'حدث خطأ أثناء الحفظ';
+                if (data.errors) {
+                    errorMsg = Object.values(data.errors).join('\n');
+                }
+                showToast('error', 'خطأ', errorMsg);
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            showToast('error', 'خطأ', 'حدث خطأ في الاتصال بالخادم');
+        });
+    });
+    
+    // إعادة تعيين النموذج عند إغلاق Offcanvas
+    document.getElementById('offcanvasAddNotification').addEventListener('hidden.bs.offcanvas', function () {
+        notificationForm.reset();
+        notificationForm.classList.remove('was-validated');
+        document.getElementById('offcanvasLabel').textContent = "إضافة إشعار جديد";
+        document.getElementById('submitBtn').textContent = "حفظ";
+    });
+    
+    // وظائف مساعدة
+    function updateVisibleCount() {
+        const visibleRows = document.querySelectorAll('.notification-row:not([style*="display: none"])').length;
+        document.getElementById('visibleCount').textContent = visibleRows;
+    }
+    
+    function showToast(type, title, message) {
+        // يمكنك استخدام مكتبة مثل Toastify أو إنشاء toast مخصص
+        console.log(`[${type}] ${title}: ${message}`);
+        // تنفيذ عرض الإشعار حسب المكتبة المستخدمة في مشروعك
+    }
+});
+</script>
+{% endblock %}

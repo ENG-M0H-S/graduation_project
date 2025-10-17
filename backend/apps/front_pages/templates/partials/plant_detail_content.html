@@ -1,0 +1,102 @@
+<div class="row g-4">
+  <!-- الصورة الرئيسية -->
+  <div class="col-lg-5">
+    <div class="card shadow-sm h-100">
+      <img src="{{ plant.image.url }}" alt="{{ plant.plant_name }}" 
+           class="card-img-top img-fluid p-3" 
+           style="object-fit: cover; height: 300px;">
+      {% if plant.img1 or plant.img2 or plant.img3 %}
+      <div class="card-footer bg-white">
+        <h5 class="mb-3">صور إضافية</h5>
+        <div class="row g-2">
+          {% if plant.img1 %}
+          <div class="col-4">
+            <img src="{{ plant.img1.url }}" class="img-thumbnail" 
+                 style="height: 80px; width: 100%; object-fit: cover;">
+          </div>
+          {% endif %}
+          {% if plant.img2 %}
+          <div class="col-4">
+            <img src="{{ plant.img2.url }}" class="img-thumbnail" 
+                 style="height: 80px; width: 100%; object-fit: cover;">
+          </div>
+          {% endif %}
+          {% if plant.img3 %}
+          <div class="col-4">
+            <img src="{{ plant.img3.url }}" class="img-thumbnail" 
+                 style="height: 80px; width: 100%; object-fit: cover;">
+          </div>
+          {% endif %}
+        </div>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+  
+  <!-- تفاصيل النبات -->
+  <div class="col-lg-7">
+    <div class="card shadow-sm h-100">
+      <div class="card-body">
+        <span class="badge bg-success mb-2">{{ plant.category.get_category_name_display }}</span>
+        <h2 class="fw-bold text-primary">{{ plant.plant_name }}</h2>
+        
+        <div class="mb-4">
+          <p class="text-muted">{{ plant.informations }}</p>
+        </div>
+        
+        <hr class="my-4">
+        
+        <h5 class="mb-4">متطلبات العناية</h5>
+        <div class="row g-3">
+          <div class="col-md-6">
+            <div class="card border-0 bg-light h-100">
+              <div class="card-body text-center py-3">
+                <i class="ri-drop-line ri-2x text-info mb-2"></i>
+                <h6 class="card-title">احتياج الماء</h6>
+                <p class="card-text fw-bold">
+                  {{ plant.water_requirement }} يوم
+                </p>
+              </div>
+            </div>
+          </div>
+          
+          <div class="col-md-6">
+            <div class="card border-0 bg-light h-100">
+              <div class="card-body text-center py-3">
+                <i class="ri-leaf-line ri-2x text-success mb-2"></i>
+                <h6 class="card-title">احتياج السماد</h6>
+                <p class="card-text fw-bold">
+                  {{ plant.fertilizer_requirement }} يوم
+                </p>
+              </div>
+            </div>
+          </div>
+          
+          <div class="col-md-6">
+            <div class="card border-0 bg-light h-100">
+              <div class="card-body text-center py-3">
+                <i class="ri-time-line ri-2x text-warning mb-2"></i>
+                <h6 class="card-title">مدة الحصاد</h6>
+                <p class="card-text fw-bold">
+                  {{ plant.harvest }} يوم
+                </p>
+              </div>
+            </div>
+          </div>
+          
+          <div class="col-md-6">
+            <div class="card border-0 bg-light h-100">
+              <div class="card-body text-center py-3">
+                <i class="ri-calendar-check-line ri-2x text-danger mb-2"></i>
+                <h6 class="card-title">صلاحية المنتج</h6>
+                <p class="card-text fw-bold">
+                  {{ plant.validity }} يوم
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>

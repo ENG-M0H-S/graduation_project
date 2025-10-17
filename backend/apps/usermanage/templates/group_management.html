@@ -1,0 +1,193 @@
+{% extends layout_path %}
+{% load static %}
+{% load i18n %}
+
+{% block title %}إدارة المجموعات{% endblock %}
+
+{% block content %}
+{% if perms.auth.add_group %}
+<button class="btn btn-success" data-bs-toggle="offcanvas" data-bs-target="#offcanvasAddGroup">
+    مجموعة جديدة +
+</button>
+{% endif %}
+<div class="card mt-3">
+  <h5 class="card-header">إدارة المجموعات</h5>
+  <div class="table-responsive text-nowrap">
+    <table class="table table-hover">
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>اسم المجموعة</th>
+          <th>الإجراءات</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for group in groups %}
+        <tr id="row-{{ group.id }}">
+          <td>{{ group.id }}</td>
+          <td>{{ group.name }}</td>
+          {% if perms.auth.change_group or perms.auth.delete_group or perms.auth.view_group %}
+          <td>
+          {% if perms.auth.delete_group %}
+            <button class="btn btn-danger" onclick="deleteGroup({{ group.id }})">حذف</button>
+            {% endif %}
+            {% if perms.auth.change_group %}
+            <button class="btn btn-warning" onclick="editGroup({{ group.id }}, '{{ group.name }}')">تعديل</button>
+            {% endif %}
+            {% if perms.auth.view_group %}
+            <a href="{% url 'assign_permissions' group.id %}" class="btn btn-info">الصلاحيات</a>
+            {% endif %}
+          </td>
+          {% endif %}
+        </tr>
+        {% empty %}
+        <tr>
+          <td colspan="3" class="text-center">لا توجد مجموعات</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- نافذة إضافة مجموعة جديدة -->
+<div class="offcanvas offcanvas-end" tabindex="-1" id="offcanvasAddGroup" aria-labelledby="offcanvasAddGroupLabel">
+  <div class="offcanvas-header border-bottom">
+    <h5 id="offcanvasAddGroupLabel" class="offcanvas-title">إضافة مجموعة جديدة</h5>
+    <button type="button" class="btn-close text-reset" data-bs-dismiss="offcanvas"></button>
+  </div>
+  <div class="offcanvas-body">
+    <div class="mb-3">
+      <label for="group_name" class="form-label">اسم المجموعة</label>
+      <input type="text" class="form-control" id="id_group_name" name="group_name" required>
+      <span class="error-message" id="group-name-error" style="color: red; display: none;">يرجى إدخال اسم المجموعة.</span>
+    </div>
+
+    <button type="button" class="btn btn-success" id="groupActionButton" onclick="saveGroup()">حفظ</button>
+    <button type="reset" class="btn btn-outline-secondary" data-bs-dismiss="offcanvas">إلغاء</button>
+  </div>
+</div>
+
+<!-- نافذة تعديل مجموعة -->
+<div class="offcanvas offcanvas-end" tabindex="-1" id="offcanvasEditGroup" aria-labelledby="offcanvasEditGroupLabel">
+  <div class="offcanvas-header border-bottom">
+    <h5 id="offcanvasEditGroupLabel" class="offcanvas-title">تعديل المجموعة</h5>
+    <button type="button" class="btn-close text-reset" data-bs-dismiss="offcanvas"></button>
+  </div>
+  <div class="offcanvas-body">
+    <div class="mb-3">
+      <label for="edit_group_name" class="form-label">اسم المجموعة</label>
+      <input type="text" class="form-control" id="edit_group_name" name="group_name" required>
+      <span class="error-message" id="edit-group-name-error" style="color: red; display: none;">يرجى إدخال اسم المجموعة.</span>
+    </div>
+
+    <button type="button" class="btn btn-warning" id="editGroupActionButton" onclick="updateGroup()">تعديل</button>
+    <button type="reset" class="btn btn-outline-secondary" data-bs-dismiss="offcanvas">إلغاء</button>
+  </div>
+</div>
+
+{% endblock content %}
+
+{% block vendor_js %}
+<script>
+  // دالة حفظ مجموعة جديدة
+  function saveGroup() {
+    document.getElementById('group-name-error').style.display = 'none'; // إخفاء رسالة الخطأ
+
+    const groupName = document.getElementById('id_group_name').value;
+
+    let valid = true;
+
+    if (!groupName) {
+        document.getElementById('group-name-error').style.display = 'inline';
+        valid = false;
+    }
+
+    if (!valid) {
+        return; // إذا كانت هناك أخطاء، توقف عن إرسال البيانات
+    }
+
+    fetch("/groups/", {
+      method: "POST",
+      headers: {
+        'Content-Type': 'application/json',
+        'X-CSRFToken': '{{ csrf_token }}',
+      },
+      body: JSON.stringify({
+        group_name: groupName,
+      }),
+    })
+    .then(response => response.json())
+    .then(data => {
+      if (data.success) {
+        location.reload(); // تحديث الصفحة عند النجاح
+      } else {
+        alert("خطأ: " + data.error);
+      }
+    });
+  }
+
+  // دالة حذف مجموعة
+  function deleteGroup(groupId) {
+    if (!confirm("هل أنت متأكد أنك تريد حذف هذه المجموعة؟")) {
+      return;
+    }
+
+    fetch(`/groups/delete/${groupId}/`, {
+      method: "POST",
+      headers: {
+        "X-CSRFToken": "{{ csrf_token }}",
+      },
+    })
+    .then(response => response.json())
+    .then(data => {
+      if (data.success) {
+        document.getElementById(`row-${groupId}`).remove();
+        alert("تم حذف المجموعة بنجاح!");
+      } else {
+        alert("خطأ أثناء الحذف: " + (data.error || "حدث خطأ غير معروف"));
+      }
+    });
+  }
+
+  // دالة تعديل مجموعة
+  function editGroup(groupId, groupName) {
+    document.getElementById('edit_group_name').value = groupName;
+    document.getElementById('editGroupActionButton').onclick = function() {
+      updateGroup(groupId);
+    };
+
+    const offcanvas = new bootstrap.Offcanvas(document.getElementById('offcanvasEditGroup'));
+    offcanvas.show();
+  }
+
+  // دالة تحديث مجموعة
+  function updateGroup(groupId) {
+    const groupName = document.getElementById('edit_group_name').value;
+
+    if (!groupName) {
+        document.getElementById('edit-group-name-error').style.display = 'inline';
+        return;
+    }
+
+    fetch(`/groups/update/${groupId}/`, {
+      method: "POST",
+      headers: {
+        'Content-Type': 'application/json',
+        'X-CSRFToken': '{{ csrf_token }}',
+      },
+      body: JSON.stringify({
+        group_name: groupName,
+      }),
+    })
+    .then(response => response.json())
+    .then(data => {
+      if (data.success) {
+        location.reload(); // تحديث الصفحة عند النجاح
+      } else {
+        alert("خطأ: " + data.error);
+      }
+    });
+  }
+</script>
+{% endblock %}

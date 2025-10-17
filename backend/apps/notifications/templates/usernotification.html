@@ -1,0 +1,295 @@
+{% extends layout_path %} {% load static %} {% load i18n %}
+{% block title %}إدارة الإشعارات{% endblock %}
+{% block content %}
+<style>
+  .toast {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      padding: 15px;
+      color: white;
+      border-radius: 5px;
+      z-index: 1000;
+      animation: fadeIn 0.3s;
+  }
+  
+  .bg-danger {
+      background-color: #dc3545;
+  }
+  
+  .bg-success {
+      background-color: #28a745;
+  }
+  
+  @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(20px); }
+      to { opacity: 1; transform: translateY(0); }
+  }
+  
+  .list-group-item {
+      transition: all 0.3s ease;
+  }
+</style>
+
+<div class="card">
+  <div class="card-header">
+    <ul class="nav nav-tabs card-header-tabs" id="notificationTabs" role="tablist">
+      <li class="nav-item">
+        <a class="nav-link active" id="season-tab" data-toggle="tab" href="#season" role="tab">
+          المواسم الزراعية
+          <span class="badge bg-danger ms-1 unread-counter" id="season-counter">{{ season_count }}</span>
+        </a>
+      </li>
+      <li class="nav-item">
+        <a class="nav-link" id="transaction-tab" data-toggle="tab" href="#transaction" role="tab">
+          المعاملات المالية
+          <span class="badge bg-danger ms-1 unread-counter" id="transaction-counter">{{ transaction_count }}</span>
+        </a>
+      </li>
+      <li class="nav-item">
+        <a class="nav-link" id="crops-tab" data-toggle="tab" href="#crops" role="tab">
+          المحاصيل
+          <span class="badge bg-danger ms-1 unread-counter" id="crops-counter">{{ crops_count }}</span>
+        </a>
+      </li>
+    </ul>
+  </div>
+
+  <div class="card-body">
+    <div class="tab-content" id="notificationTabsContent">
+      <!-- تبويب المواسم الزراعية -->
+      <div class="tab-pane fade show active" id="season" role="tabpanel">
+        <h5 class="mb-3">إشعارات جديدة</h5>
+        <ul class="list-group mb-4" id="season-unread">
+          {% for alert in season_false %}
+          <li class="list-group-item bg-light" style="margin: inherit;" data-alert-id="{{ alert.id }}">
+            <strong>{{ alert.notification.title }}</strong><br />
+            <small>{{ alert.notification.message }}</small><br />
+            <small class="text-muted">{{ alert.created_at|date:"Y-m-d H:i" }}</small><br />
+            <button class="btn btn-primary btn-sm mt-2" onclick="markAsRead('season', {{ alert.id }})">
+              تم القراءة
+            </button>
+          </li>
+          {% empty %}
+          <li class="list-group-item">لا توجد إشعارات جديدة.</li>
+          {% endfor %}
+        </ul>
+
+        <h5 class="mb-3">إشعارات مقروءة</h5>
+        <ul class="list-group" id="season-read">
+          {% for alert in season_true %}
+          <li class="list-group-item" data-alert-id="{{ alert.id }}">
+            <strong>{{ alert.notification.title }}</strong><br />
+            <small>{{ alert.notification.message }}</small><br />
+            <small class="text-muted">{{ alert.created_at|date:"Y-m-d H:i" }}</small>
+          </li>
+          {% empty %}
+          <li class="list-group-item">لا توجد إشعارات مقروءة.</li>
+          {% endfor %}
+        </ul>
+      </div>
+
+      <!-- تبويب المعاملات المالية -->
+      <div class="tab-pane fade" id="transaction" role="tabpanel">
+        <h5 class="mb-3">إشعارات جديدة</h5>
+        <ul class="list-group mb-4" id="transaction-unread">
+          {% for alert in transaction_false %}
+          <li class="list-group-item bg-light" style="margin: inherit;" data-alert-id="{{ alert.id }}">
+            <strong>{{ alert.notification.title }}</strong><br />
+            <small>{{ alert.notification.message }}</small><br />
+            <small class="text-muted">{{ alert.created_at|date:"Y-m-d H:i" }}</small><br />
+            <button class="btn btn-primary btn-sm mt-2" onclick="markAsRead('transaction', {{ alert.id }})">
+              تم القراءة
+            </button>
+          </li>
+          {% empty %}
+          <li class="list-group-item">لا توجد إشعارات جديدة.</li>
+          {% endfor %}
+        </ul>
+
+        <h5 class="mb-3">إشعارات مقروءة</h5>
+        <ul class="list-group" id="transaction-read">
+          {% for alert in transaction_true %}
+          <li class="list-group-item" data-alert-id="{{ alert.id }}">
+            <strong>{{ alert.notification.title }}</strong><br />
+            <small>{{ alert.notification.message }}</small><br />
+            <small class="text-muted">{{ alert.created_at|date:"Y-m-d H:i" }}</small>
+          </li>
+          {% empty %}
+          <li class="list-group-item">لا توجد إشعارات مقروءة.</li>
+          {% endfor %}
+        </ul>
+      </div>
+
+      <!-- تبويب المحاصيل -->
+      <div class="tab-pane fade" id="crops" role="tabpanel">
+        <h5 class="mb-3">إشعارات جديدة</h5>
+        <ul class="list-group mb-4" id="crops-unread">
+          {% for alert in crops_false %}
+          <li class="list-group-item bg-light" style="margin: inherit;" data-alert-id="{{ alert.id }}">
+            <strong>{{ alert.notification.title }}</strong><br />
+            <small>{{ alert.notification.message }}</small><br />
+            <small class="text-muted">{{ alert.created_at|date:"Y-m-d H:i" }}</small><br />
+            <button class="btn btn-primary btn-sm mt-2" onclick="markAsRead('crops', {{ alert.id }})">
+              تم القراءة
+            </button>
+          </li>
+          {% empty %}
+          <li class="list-group-item">لا توجد إشعارات جديدة.</li>
+          {% endfor %}
+        </ul>
+
+        <h5 class="mb-3">إشعارات مقروءة</h5>
+        <ul class="list-group" id="crops-read">
+          {% for alert in crops_true %}
+          <li class="list-group-item" data-alert-id="{{ alert.id }}">
+            <strong>{{ alert.notification.title }}</strong><br />
+            <small>{{ alert.notification.message }}</small><br />
+            <small class="text-muted">{{ alert.created_at|date:"Y-m-d H:i" }}</small>
+          </li>
+          {% empty %}
+          <li class="list-group-item">لا توجد إشعارات مقروءة.</li>
+          {% endfor %}
+        </ul>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock content %} 
+
+{% block vendor_js %}
+{% csrf_token %}
+<script>
+function getCookie(name) {
+    let cookieValue = null;
+    if (document.cookie && document.cookie !== '') {
+        const cookies = document.cookie.split(';');
+        for (let i = 0; i < cookies.length; i++) {
+            const cookie = cookies[i].trim();
+            if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                break;
+            }
+        }
+    }
+    return cookieValue;
+}
+const csrftoken = getCookie('csrftoken');
+
+function showToast(message, isError = false) {
+    const toast = document.createElement('div');
+    toast.className = `toast ${isError ? 'bg-danger' : 'bg-success'}`;
+    toast.textContent = message;
+    document.body.appendChild(toast);
+    setTimeout(() => toast.remove(), 3000);
+}
+
+document.querySelectorAll('#notificationTabs a').forEach(function (tab) {
+    tab.addEventListener('click', function (e) {
+        e.preventDefault();
+        document.querySelectorAll('.tab-pane').forEach(function (pane) {
+            pane.classList.remove('show', 'active');
+        });
+        document.querySelector(this.getAttribute('href')).classList.add('show', 'active');
+
+        document.querySelectorAll('#notificationTabs .nav-link').forEach(function (navLink) {
+            navLink.classList.remove('active');
+        });
+        this.classList.add('active');
+    });
+});
+
+function markAsRead(alertType, alertId) {
+    const item = document.querySelector(`[onclick="markAsRead('${alertType}', ${alertId})"]`)?.closest('li');
+    if (!item) {
+        console.error('Element not found');
+        return;
+    }
+    
+    // تعطيل الزر أثناء المعالجة
+    const button = item.querySelector('button');
+    if (button) {
+        button.disabled = true;
+        button.textContent = 'جاري التحديث...';
+    }
+
+    fetch(`/mark-as-read/${alertType}/${alertId}/`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': csrftoken
+        },
+        credentials: 'same-origin'
+    })
+    .then(response => {
+        if (!response.ok) {
+            throw new Error('فشل في تحديث الحالة');
+        }
+        return response.json();
+    })
+    .then(data => {
+        if (data.success) {
+            // إنشاء نسخة من العنصر للإشعار المقروء
+            const newItem = item.cloneNode(true);
+            newItem.classList.remove('bg-light');
+            const btn = newItem.querySelector('button');
+            if (btn) btn.remove();
+            
+            // العثور على القائمة المقروءة
+            const readList = document.querySelector(`#${alertType}-read`);
+            if (!readList) {
+                throw new Error('القائمة المقروءة غير موجودة');
+            }
+            
+            // العثور على رسالة "لا توجد إشعارات" إن وجدت
+            const emptyMsg = readList.querySelector('.list-group-item:not([data-alert-id])');
+            
+            // إضافة العنصر الجديد
+            if (emptyMsg) {
+                readList.insertBefore(newItem, emptyMsg);
+            } else {
+                readList.prepend(newItem);
+            }
+            
+            // إزالة العنصر الأصلي
+            item.remove();
+            
+            // تحديث العداد
+            // updateUnreadCounter();
+            
+            // عرض رسالة نجاح
+            showToast('تم تحديث حالة الإشعار بنجاح');
+            setTimeout(() => {
+                window.location.reload();
+            }, 100);
+        } else {
+            throw new Error(data.message || 'فشل في تحديث الحالة');
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        if (button) {
+            button.disabled = false;
+            button.textContent = 'تم القراءة';
+        }
+        showToast('حدث خطأ أثناء تحديث الإشعار: ' + error.message, true);
+    });
+}
+
+// function updateUnreadCounter() {
+//     fetch('/get-unread-count/')
+//         .then(response => response.json())
+//         .then(data => {
+//             const counter = document.querySelector('.unread-counter');
+//             if (counter) {
+//                 counter.textContent = data.count;
+//                 if (data.count === 0) {
+//                     counter.style.display = 'none';
+//                 } else {
+//                     counter.style.display = 'inline-block';
+//                 }
+//             }
+//         });
+// }
+</script>
+{% endblock %}

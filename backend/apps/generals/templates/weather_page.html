@@ -1,0 +1,334 @@
+{% extends layout_path %}
+{% load static %}
+{% load i18n %}
+
+{% block title %}حالة الطقس في المحافظات{% endblock %}
+
+{% block content %}
+<div class="container-xxl flex-grow-1 container-p-y">
+    <!-- عنوان الصفحة -->
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h4 class="fw-bold py-3 mb-0">حالة الطقس</h4>
+        <button class="btn btn-info" onclick="refreshWeather()">
+            <i class="ri-refresh-line me-1"></i> تحديث البيانات
+        </button>
+    </div>
+
+    <!-- بطاقة طقس المستخدم الموسعة -->
+    {% if user_weather %}
+    <div class="card mb-4 overflow-hidden user-weather-card">
+        <div class="card-background" style="background: linear-gradient(135deg, #3a7bd5 0%, #00d2ff 100%);"></div>
+        <div class="card-body position-relative z-1">
+            <div class="row align-items-center">
+                <!-- الجزء الأيمن: معلومات الطقس الرئيسية -->
+                <div class="col-md-5 text-center text-md-start py-4">
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <h2 class="text-white mb-0">
+                            <i class="ri-map-pin-fill"></i> {{ user_weather.area }}
+                        </h2>
+                        <span class="badge bg-white text-primary fs-6">
+                            {{ user_weather.weather.localtime|slice:"11:16" }}
+                        </span>
+                    </div>
+                    
+                    <div class="weather-main-info">
+                        <img src="https:{{ user_weather.weather.icon }}" alt="Weather" class="weather-icon" width="120">
+                        <h1 class="display-3 fw-bold text-white mb-0">{{ user_weather.weather.temperature_c }}°C</h1>
+                        <h3 class="text-white-80">{{ user_weather.weather.condition }}</h3>
+                    </div>
+                </div>
+                
+                <!-- الفاصل الزخرفي -->
+                <div class="col-md-1 d-none d-md-flex justify-content-center">
+                    <div class="vertical-divider"></div>
+                </div>
+                
+                <!-- الجزء الأيسر: تفاصيل الطقس -->
+                <div class="col-md-6">
+                    <div class="row g-3">
+                        <div class="col-6">
+                            <div class="weather-detail-card bg-white-10">
+                                <div class="icon-circle bg-white-20">
+                                    <i class="ri-windy-line text-white"></i>
+                                </div>
+                                <div>
+                                    <h6 class="text-white-80 mb-1">سرعة الرياح</h6>
+                                    <p class="h5 text-white mb-0">{{ user_weather.weather.wind_kph }} كم/س</p>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="col-6">
+                            <div class="weather-detail-card bg-white-10">
+                                <div class="icon-circle bg-white-20">
+                                    <i class="ri-drop-line text-white"></i>
+                                </div>
+                                <div>
+                                    <h6 class="text-white-80 mb-1">الرطوبة</h6>
+                                    <p class="h5 text-white mb-0">{{ user_weather.weather.humidity }}%</p>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="col-6">
+                            <div class="weather-detail-card bg-white-10">
+                                <div class="icon-circle bg-white-20">
+                                    <i class="ri-sun-line text-white"></i>
+                                </div>
+                                <div>
+                                    <h6 class="text-white-80 mb-1">الضغط الجوي</h6>
+                                    <p class="h5 text-white mb-0">1014 مليبار</p>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="col-6">
+                            <div class="weather-detail-card bg-white-10">
+                                <div class="icon-circle bg-white-20">
+                                    <i class="ri-eye-line text-white"></i>
+                                </div>
+                                <div>
+                                    <h6 class="text-white-80 mb-1">الرؤية</h6>
+                                    <p class="h5 text-white mb-0">10 كم</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- موجات زخرفية في الأسفل -->
+        <div class="weather-waves">
+            <div class="wave wave-1"></div>
+            <div class="wave wave-2"></div>
+            <div class="wave wave-3"></div>
+        </div>
+    </div>
+    {% endif %}
+
+
+    <!-- بطاقات المحافظات الأخرى -->
+    <h5 class="fw-bold py-3 mb-2">النشرة الجوية</h5>
+    <div class="row g-4">
+        {% for item in weather_data %}
+        <div class="col-md-6 col-lg-4">
+            <div class="card h-100 weather-card">
+                <div class="card-header d-flex justify-content-between align-items-center pb-2">
+                    <h5 class="card-title mb-0">{{ item.governate }}</h5>
+                    <span class="badge bg-label-info">{{ item.weather.localtime|slice:"11:16" }}</span>
+                </div>
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <div class="d-flex align-items-center">
+                            <img src="https:{{ item.weather.icon }}" alt="Weather" class="me-3" width="64">
+                            <div>
+                                <h2 class="mb-0">{{ item.weather.temperature_c }}°C</h2>
+                                <span class="text-muted">{{ item.weather.condition }}</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="row g-3 mt-2">
+                        <div class="col-6">
+                            <div class="d-flex align-items-center">
+                                <div class="avatar avatar-xs me-2">
+                                    <span class="avatar-initial rounded bg-label-primary">
+                                        <i class="ri-windy-line"></i>
+                                    </span>
+                                </div>
+                                <div>
+                                    <small class="text-muted">سرعة الرياح</small>
+                                    <h6 class="mb-0">{{ item.weather.wind_kph }} كم/س</h6>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-6">
+                            <div class="d-flex align-items-center">
+                                <div class="avatar avatar-xs me-2">
+                                    <span class="avatar-initial rounded bg-label-success">
+                                        <i class="ri-drop-line"></i>
+                                    </span>
+                                </div>
+                                <div>
+                                    <small class="text-muted">الرطوبة</small>
+                                    <h6 class="mb-0">{{ item.weather.humidity }}%</h6>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="card-footer bg-transparent">
+                    <small class="text-muted">آخر تحديث: {{ item.weather.localtime }}</small>
+                </div>
+            </div>
+        </div>
+        {% empty %}
+        <div class="col-12">
+            <div class="alert alert-warning text-center">لا توجد بيانات طقس متاحة حالياً</div>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+
+<!-- ستايل إضافي -->
+<style>
+    .weather-card {
+        transition: transform 0.3s ease, box-shadow 0.3s ease;
+        border: 1px solid rgba(0, 0, 0, 0.05);
+    }
+    .weather-card:hover {
+        transform: translateY(-5px);
+        box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
+    }
+    .weather-detail-card {
+        display: flex;
+        align-items: center;
+        padding: 1rem;
+        margin-bottom: 1rem;
+        background: rgba(255, 255, 255, 0.7);
+        border-radius: 0.5rem;
+    }
+    .weather-detail-card .icon {
+        width: 40px;
+        height: 40px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin-right: 1rem;
+        font-size: 1.2rem;
+    }
+
+    .user-weather-card {
+      border: none;
+      border-radius: 1rem;
+      overflow: hidden;
+      position: relative;
+      box-shadow: 0 10px 30px rgba(58, 123, 213, 0.3);
+      transition: all 0.3s ease;
+  }
+  
+  .user-weather-card:hover {
+      transform: translateY(-5px);
+      box-shadow: 0 15px 35px rgba(58, 123, 213, 0.4);
+  }
+  
+  .card-background {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+  }
+  
+  .weather-main-info {
+      position: relative;
+      z-index: 2;
+  }
+  
+  .weather-icon {
+      filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.1));
+      animation: float 3s ease-in-out infinite;
+  }
+  
+  .vertical-divider {
+      height: 100%;
+      width: 1px;
+      background: rgba(255, 255, 255, 0.2);
+      position: relative;
+  }
+  
+  .weather-detail-card {
+      padding: 1.25rem;
+      border-radius: 0.75rem;
+      backdrop-filter: blur(5px);
+      display: flex;
+      align-items: center;
+      transition: all 0.3s ease;
+  }
+  
+  .weather-detail-card:hover {
+      background: rgba(255, 255, 255, 0.15) !important;
+  }
+  
+  .icon-circle {
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-right: 1rem;
+      font-size: 1.5rem;
+  }
+  
+  .weather-waves {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      width: 100%;
+      height: 60px;
+      overflow: hidden;
+  }
+  
+  .wave {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      width: 200%;
+      height: 100%;
+      background-repeat: repeat-x;
+      background-position: 0 bottom;
+      transform-origin: center bottom;
+      opacity: 0.3;
+  }
+  
+  .wave-1 {
+      background-image: url('data:image/svg+xml;utf8,<svg viewBox="0 0 1200 120" xmlns="http://www.w3.org/2000/svg"><path d="M0,0V46.29c47.79,22.2,103.59,32.17,158,28,70.36-5.37,136.33-33.31,206.8-37.5C438.64,32.43,512.34,53.67,583,72.05c69.27,18,138.3,24.88,209.4,13.08,36.15-6,69.85-17.84,104.45-29.34C989.49,25,1113-14.29,1200,52.47V0Z" fill="%23FFFFFF"/></svg>');
+      animation: wave 8s linear infinite;
+  }
+  
+  .wave-2 {
+      background-image: url('data:image/svg+xml;utf8,<svg viewBox="0 0 1200 120" xmlns="http://www.w3.org/2000/svg"><path d="M0,0V15.81C13,36.92,27.64,56.86,47.69,72.05,99.41,111.27,165,111,224.58,91.58c31.15-10.15,60.09-26.07,89.67-39.8,40.92-19,84.73-46,130.83-49.67,36.26-2.85,70.9,9.42,98.6,31.56,31.77,25.39,62.32,62,103.63,73,40.44,10.79,81.35-6.69,119.13-24.28s75.16-39,116.92-43.05c59.73-5.85,113.28,22.88,168.9,38.84,30.2,8.66,59,6.17,87.09-7.5,22.43-10.89,48-26.93,60.65-49.24V0Z" fill="%23FFFFFF"/></svg>');
+      animation: wave 10s linear reverse infinite;
+      opacity: 0.2;
+  }
+  
+  .wave-3 {
+      background-image: url('data:image/svg+xml;utf8,<svg viewBox="0 0 1200 120" xmlns="http://www.w3.org/2000/svg"><path d="M0,0V5.63C149.93,59,314.09,71.32,475.83,42.57c43-7.64,84.23-20.12,127.61-26.46,59-8.63,112.48,12.24,165.56,35.4C827.93,77.22,886,95.24,951.2,90c86.53-7,172.46-45.71,248.8-84.81V0Z" fill="%23FFFFFF"/></svg>');
+      animation: wave 12s linear infinite;
+      opacity: 0.1;
+  }
+  
+  @keyframes wave {
+      0% { transform: translateX(0); }
+      100% { transform: translateX(-50%); }
+  }
+  
+  @keyframes float {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-10px); }
+  }
+  
+  .text-white-80 {
+      color: rgba(255, 255, 255, 0.8);
+  }
+  
+  .bg-white-10 {
+      background: rgba(255, 255, 255, 0.1);
+  }
+  
+  .bg-white-20 {
+      background: rgba(255, 255, 255, 0.2);
+  }
+</style>
+
+<!-- سكريبت لتحديث البيانات -->
+<script>
+    function refreshWeather() {
+        location.reload();
+    }
+</script>
+{% endblock %}

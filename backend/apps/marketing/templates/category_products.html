@@ -1,0 +1,52 @@
+{% extends layout_path %}
+{% load static %}
+{% load i18n %}
+
+{% block title %}منتجات {{ category.category_name_ar }}{% endblock %}
+
+{% block content %}
+
+<div class="container my-4">
+    <h4 class="mb-4">منتجات صنف: {{ category.category_name_ar }}</h4>
+
+    <form method="get" class="mb-3">
+        <label>اختيار المنطقة:</label>
+        <select name="area" onchange="this.form.submit()">
+          <option value="all" {% if selected_area == "all" %}selected{% endif %}>الكل</option>
+          {% for area in areas %}
+            <option value="{{ area.id }}" {% if area.id == selected_area %}selected{% endif %}>{{ area.area_name }}</option>
+          {% endfor %}
+        </select>
+    </form>
+
+    <div class="row">
+        {% for product in products %}
+        <div class="col-md-3 col-sm-6 mb-4">
+            <div class="card h-100 shadow-sm">
+                <div class="card-body d-flex flex-column">
+                    <h6 class="card-title">{{ product.name }}</h6>
+                    {% if product.image %}
+                    <img class="card-img-top" src="{{ product.image.url }}" alt="{{ product.product_name }}" style="height: 150px; object-fit: cover;" />
+                    {% endif %}
+                    <p class="card-text text-muted small">{{ product.crop.plant.plant_name }}</p>
+                    <p class="text-muted small mb-2">الكمية المتوفرة: {{ product.quantity }} {{ product.unit }}</p>
+                    <p class="text-muted small mb-2">سعر الوحدة: {{ product.unit_price }}</p>
+                    <p class="text-muted small mb-2">تاريخ الانتهاء: {{ product.expiration_date }}</p>
+                    <p class="card-text text-muted">المنطقة: {{ product.crop.user.profile.area.area_name }}</p>
+                    <form action="" method="post">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-primary btn-sm mt-auto">إضافة إلى السلة</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+        {% if not products %}
+        <div class="col-12">
+            <p class="text-center text-muted">لا توجد منتجات متوفرة في هذا الصنف حالياً.</p>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+{% endblock %}

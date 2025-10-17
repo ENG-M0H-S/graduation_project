@@ -1,0 +1,550 @@
+{% extends layout_path %} {% load static %} {% load i18n %} 
+{% block title %}إدارة مواسم المناطق{% endblock %} 
+{% block content %}
+
+
+<div class="card">
+  <div class="card-header d-flex justify-content-between align-items-center">
+    <h5 class="mb-0">مواسم المناطق</h5>
+    <!-- زر الإضافة مع التحقق من الصلاحية -->
+    {% if perms.generals.add_areaseason %}
+    <button class="btn btn-success" data-bs-toggle="offcanvas" data-bs-target="#offcanvasAddAreaSeason">
+      <i class="ri-add-line me-1"></i> جديد
+    </button>
+    {% endif %}
+  </div>
+  
+  <!-- أدوات البحث والتصفية -->
+  <div class="card-body border-bottom">
+    <div class="row g-3">
+      <div class="col-md-4">
+        <div class="input-group">
+          <span class="input-group-text"><i class="ri-search-line"></i></span>
+          <input type="text" id="searchInput" class="form-control" placeholder="ابحث عن موسم أو منطقة...">
+        </div>
+      </div>
+      <div class="col-md-3">
+        <select id="areaFilter" class="form-select">
+          <option value="">جميع المناطق</option>
+          {% for area in areas %}
+          <option value="{{ area.id }}">{{ area.area_name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-3">
+        <select id="seasonFilter" class="form-select">
+          <option value="">جميع المواسم</option>
+          {% for season in seasons %}
+          <option value="{{ season.id }}">{{ season.season_name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-2">
+        <button id="resetFilters" class="btn btn-outline-secondary w-100">
+          <i class="ri-refresh-line"></i> إعادة تعيين
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- جدول مواسم المناطق -->
+  <div class="table-responsive">
+    <table class="table table-hover" id="areaSeasonsTable">
+      <thead>
+        <tr>
+          <th width="5%">#</th>
+          <th width="25%">المنطقة</th>
+          <th width="25%">الموسم</th>
+          <th width="15%">تاريخ البداية</th>
+          <th width="15%">تاريخ النهاية</th>
+          {% if perms.generals.change_areaseason or perms.generals.delete_areaseason %}
+          <th width="15%">الإجراءات</th>
+          {% endif %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for area_season in areaseasons %}
+        <tr id="row-{{ area_season.id }}">
+          <td>{{ area_season.id }}</td>
+          <td data-filter="{{ area_season.area.area_name }}" data-area="{{ area_season.area.id }}">
+            <div class="d-flex align-items-center">
+              <div class="avatar avatar-sm me-2">
+                <span class="avatar-initial bg-label-primary rounded">{{ area_season.area.area_name|slice:1 }}</span>
+              </div>
+              <span>{{ area_season.area.area_name }}</span>
+            </div>
+          </td>
+          <td data-filter="{{ area_season.season.season_name }}" data-season="{{ area_season.season.id }}">
+            <span class="badge bg-label-info">{{ area_season.season.season_name }}</span>
+          </td>
+          <td>
+            <span class="badge bg-label-success">{{ area_season.start_date }}</span>
+          </td>
+          <td>
+            <span class="badge bg-label-danger">{{ area_season.end_date }}</span>
+          </td>
+          {% if perms.generals.change_areaseason or perms.generals.delete_areaseason %}
+          <td>
+            <div class="d-inline-block">
+              {% if perms.generals.change_areaseason %}
+              <button class="btn btn-sm btn-icon btn-outline-primary me-1 edit-btn"
+                data-area-season-id="{{ area_season.id }}"
+                data-area-id="{{ area_season.area.id }}"
+                data-season-id="{{ area_season.season.id }}"
+                data-start-date="{{ area_season.start_date }}"
+                data-end-date="{{ area_season.end_date }}"
+                data-bs-toggle="offcanvas"
+                data-bs-target="#offcanvasAddAreaSeason">
+                <i class="ri-pencil-line"></i>
+              </button>
+              {% endif %}
+              {% if perms.generals.delete_areaseason %}
+              <button class="btn btn-sm btn-icon btn-outline-danger" onclick="deleteAreaSeason({{ area_season.id }})">
+                <i class="ri-delete-bin-line"></i>
+              </button>
+              {% endif %}
+            </div>
+          </td>
+          {% endif %}
+        </tr>
+        {% empty %}
+        <tr class="no-data-row">
+          <td colspan="6" class="text-center py-4">لا توجد بيانات متاحة</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  
+  <!-- التذييل مع الترقيم -->
+  <div class="card-footer d-flex justify-content-between align-items-center">
+    <div class="text-muted">
+      عرض <span id="showingCount">{{ areaseasons|length }}</span> من <span id="totalCount">{{ areaseasons|length }}</span> عنصر
+    </div>
+    <nav aria-label="Page navigation">
+    <ul class="pagination pagination-sm mb-0">
+      {% if areaseasons.has_previous %}
+      <li class="page-item">
+        <a class="page-link" href="?page={{ areaseasons.previous_page_number }}{% if current_area %}&area={{ current_area }}{% endif %}{% if current_season %}&season={{ current_season }}{% endif %}{% if current_search %}&search={{ current_search }}{% endif %}">السابق</a>
+      </li>
+      {% else %}
+      <li class="page-item disabled"><span class="page-link">السابق</span></li>
+      {% endif %}
+
+      {% for page_num in areaseasons.paginator.page_range %}
+      <li class="page-item {% if areaseasons.number == page_num %}active{% endif %}">
+        <a class="page-link" href="?page={{ page_num }}{% if current_area %}&area={{ current_area }}{% endif %}{% if current_season %}&season={{ current_season }}{% endif %}{% if current_search %}&search={{ current_search }}{% endif %}">{{ page_num }}</a>
+      </li>
+      {% endfor %}
+
+      {% if areaseasons.has_next %}
+      <li class="page-item">
+        <a class="page-link" href="?page={{ areaseasons.next_page_number }}{% if current_area %}&area={{ current_area }}{% endif %}{% if current_season %}&season={{ current_season }}{% endif %}{% if current_search %}&search={{ current_search }}{% endif %}">التالي</a>
+      </li>
+      {% else %}
+      <li class="page-item disabled"><span class="page-link">التالي</span></li>
+      {% endif %}
+    </ul>
+  </nav>
+
+  </div>
+</div>
+
+<!-- نافذة إضافة أو تعديل موسم منطقة -->
+{% if perms.generals.add_areaseason or perms.generals.change_areaseason %}
+  <div
+    class="offcanvas offcanvas-end"
+    tabindex="-1"
+    id="offcanvasAddAreaSeason"
+    aria-labelledby="offcanvasAddAreaSeasonLabel"
+  >
+  <div class="offcanvas-header border-bottom">
+    <h5 id="offcanvasAddAreaSeasonLabel" class="offcanvas-title">إضافة/تعديل موسم منطقة</h5>
+    <button type="button" class="btn-close text-reset" data-bs-dismiss="offcanvas"></button>
+  </div>
+  <div class="offcanvas-body">
+    <form id="AreaSeasonForm">
+      {% csrf_token %}
+      <input type="hidden" id="area-season-id" name="areaSeasonId" />
+
+      <div class="mb-3">
+        <label for="area-id" class="form-label">المنطقة</label>
+        <select class="form-select" id="area-id" name="area_id" required>
+          {% for area in areas %}
+          <option value="{{ area.id }}">{{ area.area_name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="mb-3">
+        <label for="season-id" class="form-label">الموسم</label>
+        <select class="form-select" id="season-id" name="season_id" required>
+          {% for season in seasons %}
+          <option value="{{ season.id }}">{{ season.season_name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <!-- حقل اختيار تاريخ البداية -->
+      <div class="mb-3">
+        <label class="form-label">تاريخ البداية</label>
+        <div class="row">
+          <div class="col">
+            <select class="form-select" id="start-month" name="start_month" required>
+              <option value="">اختر الشهر</option>
+              <option value="1">يناير</option>
+              <option value="2">فبراير</option>
+              <option value="3">مارس</option>
+              <option value="4">أبريل</option>
+              <option value="5">مايو</option>
+              <option value="6">يونيو</option>
+              <option value="7">يوليو</option>
+              <option value="8">أغسطس</option>
+              <option value="9">سبتمبر</option>
+              <option value="10">أكتوبر</option>
+              <option value="11">نوفمبر</option>
+              <option value="12">ديسمبر</option>
+            </select>
+          </div>
+          <div class="col">
+            {% with "123456789101112131415161718192021222324252627282930" as days %}
+            <select class="form-select" id="start-day" name="start_day" required>
+              <option value="">اختر اليوم</option>
+              {% for day in days %} {% if forloop.counter <= 31 %}
+              <option value="{{ forloop.counter }}">{{ forloop.counter }}</option>
+              {% endif %} {% endfor %}
+            </select>
+            {% endwith %}
+          </div>
+        </div>
+      </div>
+
+      <!-- حقل اختيار تاريخ النهاية -->
+      <div class="mb-3">
+        <label class="form-label">تاريخ النهاية</label>
+        <div class="row">
+          <div class="col">
+            <select class="form-select" id="end-month" name="end_month" required>
+              <option value="">اختر الشهر</option>
+              <option value="1">يناير</option>
+              <option value="2">فبراير</option>
+              <option value="3">مارس</option>
+              <option value="4">أبريل</option>
+              <option value="5">مايو</option>
+              <option value="6">يونيو</option>
+              <option value="7">يوليو</option>
+              <option value="8">أغسطس</option>
+              <option value="9">سبتمبر</option>
+              <option value="10">أكتوبر</option>
+              <option value="11">نوفمبر</option>
+              <option value="12">ديسمبر</option>
+            </select>
+          </div>
+          <div class="col">
+            {% with "123456789101112131415161718192021222324252627282930" as days %}
+            <select class="form-select" id="end-day" name="end_day" required>
+              <option value="">اختر اليوم</option>
+              {% for day in days %} {% if forloop.counter <= 31 %}
+              <option value="{{ forloop.counter }}">{{ forloop.counter }}</option>
+              {% endif %} {% endfor %}
+            </select>
+            {% endwith %}
+          </div>
+        </div>
+      </div>
+
+      <button type="submit" class="btn btn-success" id="areaSeasonActionButton">إضافة</button>
+      <button type="reset" class="btn btn-outline-secondary" data-bs-dismiss="offcanvas">إلغاء</button>
+    </form>
+  </div>
+  </div>
+{% endif %} 
+
+{% endblock content %}
+ {% block vendor_js %}
+<script>
+  document.addEventListener('DOMContentLoaded', function () {
+    const itemsPerPage = 10;
+    let currentPage = 1;
+    let filteredItems = [];
+    
+    function filterTable() {
+        const searchText = $('#searchInput').val().toLowerCase();
+        const areaFilter = $('#areaFilter').val();
+        const seasonFilter = $('#seasonFilter').val();
+        
+        filteredItems = [];
+        
+        $('#areaSeasonsTable tbody tr:not(.no-data-row)').each(function() {
+            const row = $(this);
+            const areaName = row.find('td:nth-child(2)').data('filter').toLowerCase();
+            const seasonName = row.find('td:nth-child(3)').data('filter').toLowerCase();
+            const areaId = row.find('td:nth-child(2)').data('area');
+            const seasonId = row.find('td:nth-child(3)').data('season');
+            
+            const matchesSearch = areaName.includes(searchText) || seasonName.includes(searchText);
+            const matchesArea = !areaFilter || areaId == areaFilter;
+            const matchesSeason = !seasonFilter || seasonId == seasonFilter;
+            
+            if (matchesSearch && matchesArea && matchesSeason) {
+                filteredItems.push(row);
+            }
+            
+            row.hide();
+        });
+        
+        updatePagination();
+        showPage(1);
+    }
+    
+    function updatePagination() {
+        const totalPages = Math.ceil(filteredItems.length / itemsPerPage);
+        const pagination = $('.pagination');
+        pagination.empty();
+        
+        // زر السابق
+        pagination.append(`
+            <li class="page-item ${currentPage === 1 ? 'disabled' : ''}">
+                <a class="page-link" href="#" data-page="${currentPage - 1}">السابق</a>
+            </li>
+        `);
+        
+        // أرقام الصفحات
+        for (let i = 1; i <= totalPages; i++) {
+            pagination.append(`
+                <li class="page-item ${i === currentPage ? 'active' : ''}">
+                    <a class="page-link" href="#" data-page="${i}">${i}</a>
+                </li>
+            `);
+        }
+        
+        // زر التالي
+        pagination.append(`
+            <li class="page-item ${currentPage === totalPages ? 'disabled' : ''}">
+                <a class="page-link" href="#" data-page="${currentPage + 1}">التالي</a>
+            </li>
+        `);
+        
+        // تحديث العداد
+        const startItem = (currentPage - 1) * itemsPerPage + 1;
+        const endItem = Math.min(currentPage * itemsPerPage, filteredItems.length);
+        $('#showingCount').text(`${startItem}-${endItem}`);
+        $('#totalCount').text(filteredItems.length);
+    }
+    
+    function showPage(page) {
+        currentPage = page;
+        const startIndex = (page - 1) * itemsPerPage;
+        const endIndex = startIndex + itemsPerPage;
+        
+        $('#areaSeasonsTable tbody tr:not(.no-data-row)').hide();
+        filteredItems.slice(startIndex, endIndex).forEach(row => row.show());
+        
+        updatePagination();
+    }
+    
+    // أحداث البحث والتصفية
+    $('#searchInput, #areaFilter, #seasonFilter').on('input change', function() {
+        filterTable();
+    });
+    
+    // أحداث الترقيم الصفحي
+    $(document).on('click', '.page-link', function(e) {
+        e.preventDefault();
+        const page = $(this).data('page');
+        if (page) showPage(page);
+    });
+    
+    // إعادة تعيين الفلاتر
+    $('#resetFilters').click(function() {
+        $('#searchInput').val('');
+        $('#areaFilter').val('');
+        $('#seasonFilter').val('');
+        filterTable();
+    });
+    
+    // التصفية الأولية
+    filterTable();
+
+    
+    // وظيفة التصفية
+    function filterTable() {
+      const searchText = $('#searchInput').val().toLowerCase();
+      const areaFilter = $('#areaFilter').val();
+      const seasonFilter = $('#seasonFilter').val();
+      
+      let visibleCount = 0;
+      
+      // إخفاء رسالة "لا توجد نتائج مطابقة" إذا كانت موجودة
+      $('#noResultsRow').remove();
+      
+      // البحث في الصفوف التي ليست رسالة "لا توجد بيانات متاحة"
+      $('#areaSeasonsTable tbody tr:not(.no-data-row)').each(function() {
+        const row = $(this);
+        const areaName = row.find('td:nth-child(2)').data('filter').toLowerCase();
+        const seasonName = row.find('td:nth-child(3)').data('filter').toLowerCase();
+        const areaId = row.find('td:nth-child(2)').data('area');
+        const seasonId = row.find('td:nth-child(3)').data('season');
+        
+        const matchesSearch = areaName.includes(searchText) || seasonName.includes(searchText);
+        const matchesArea = !areaFilter || areaId == areaFilter;
+        const matchesSeason = !seasonFilter || seasonId == seasonFilter;
+        
+        if (matchesSearch && matchesArea && matchesSeason) {
+          row.show();
+          visibleCount++;
+        } else {
+          row.hide();
+        }
+      });
+      
+      $('#showingCount').text(visibleCount);
+      
+      if (visibleCount === 0 && $('#areaSeasonsTable tbody tr:not(.no-data-row)').length > 0) {
+        $('#areaSeasonsTable tbody').append(
+          '<tr id="noResultsRow" class="no-data-row"><td colspan="6" class="text-center py-4">لا توجد نتائج مطابقة</td></tr>'
+        );
+      }
+    }
+    
+    // أحداث البحث والتصفية
+    $('#searchInput, #areaFilter, #seasonFilter').on('input change', filterTable);
+    
+    // إعادة تعيين الفلاتر
+    $('#resetFilters').click(function() {
+      $('#searchInput').val('');
+      $('#areaFilter').val('');
+      $('#seasonFilter').val('');
+      filterTable();
+    });
+
+
+    // عند الضغط على تعديل
+    document.querySelectorAll('[data-bs-toggle="offcanvas"]').forEach(button => {
+      button.addEventListener('click', function () {
+        let areaSeasonId = this.getAttribute('data-area-season-id');
+        let areaId = this.getAttribute('data-area-id');
+        let seasonId = this.getAttribute('data-season-id');
+        let startDate = this.getAttribute('data-start-date');
+        let endDate = this.getAttribute('data-end-date');
+
+        document.getElementById('area-season-id').value = areaSeasonId;
+        document.getElementById('area-id').value = areaId;
+        document.getElementById('season-id').value = seasonId;
+
+        // تقسيم التاريخ إلى شهر ويوم مع تحويل إلى أرقام
+        if (startDate) {
+          let [startMonth, startDay] = startDate.split('-');
+          // تحويل إلى رقم لإزالة الأصفار الزائدة
+          document.getElementById('start-month').value = parseInt(startMonth, 10);
+          document.getElementById('start-day').value = parseInt(startDay, 10);
+      } else {
+          document.getElementById('start-month').value = '';
+          document.getElementById('start-day').value = '';
+      }
+
+      if (endDate) {
+          let [endMonth, endDay] = endDate.split('-');
+          // تحويل إلى رقم لإزالة الأصفار الزائدة
+          document.getElementById('end-month').value = parseInt(endMonth, 10);
+          document.getElementById('end-day').value = parseInt(endDay, 10);
+      } else {
+          document.getElementById('end-month').value = '';
+          document.getElementById('end-day').value = '';
+      }
+
+        // تغيير عنوان الـ Dialog وزر الـ Form بناءً على العملية
+        if (areaSeasonId) {
+          document.getElementById('offcanvasAddAreaSeasonLabel').textContent = 'تعديل موسم منطقة';
+          document.getElementById('areaSeasonActionButton').textContent = 'تعديل';
+        } else {
+          document.getElementById('offcanvasAddAreaSeasonLabel').textContent = 'إضافة موسم منطقة';
+          document.getElementById('areaSeasonActionButton').textContent = 'إضافة';
+        }
+      });
+    });
+
+    // عند إرسال النموذج
+    document.getElementById("AreaSeasonForm").addEventListener("submit", function (event) {
+      event.preventDefault();
+  
+      let areaSeasonId = document.getElementById("area-season-id").value;
+      let areaId = document.getElementById("area-id").value;
+      let seasonId = document.getElementById("season-id").value;
+      let startMonth = document.getElementById("start-month").value.padStart(2, '0');
+      let startDay = document.getElementById("start-day").value.padStart(2, '0');
+      let endMonth = document.getElementById("end-month").value.padStart(2, '0');
+      let endDay = document.getElementById("end-day").value.padStart(2, '0');
+      let csrfToken = document.querySelector("input[name=csrfmiddlewaretoken]").value;
+  
+      // دمج الشهر واليوم في تاريخ واحد مع padding بالأصفار
+      let startDate = `${startMonth}-${startDay}`;
+      let endDate = `${endMonth}-${endDay}`;
+  
+      let url = areaSeasonId ? "{% url 'edit_area_season' %}" : "{% url 'add_area_season' %}";
+  
+      fetch(url, {
+          method: "POST",
+          headers: { 
+              "X-CSRFToken": csrfToken, 
+              "Content-Type": "application/x-www-form-urlencoded",
+          },
+          body: new URLSearchParams({
+              area_id: areaId,
+              season_id: seasonId,
+              start_date: startDate,  // إرسال كقيمة واحدة
+              end_date: endDate,      // إرسال كقيمة واحدة
+              areaSeasonId: areaSeasonId
+          })
+      })
+      .then(response => response.json())
+      .then(data => {
+          if (data.success) {
+              let offcanvas = bootstrap.Offcanvas.getInstance(document.getElementById("offcanvasAddAreaSeason"));
+              offcanvas.hide();
+  
+              if (areaSeasonId) {
+                  let row = document.getElementById(`row-${areaSeasonId}`);
+                  row.querySelector('td:nth-child(2)').textContent = document.getElementById('area-id').options[document.getElementById('area-id').selectedIndex].text;
+                  row.querySelector('td:nth-child(3)').textContent = document.getElementById('season-id').options[document.getElementById('season-id').selectedIndex].text;
+                  row.querySelector('td:nth-child(4)').textContent = startDate;
+                  row.querySelector('td:nth-child(5)').textContent = endDate;
+              } else {
+                  location.reload();
+              }
+          } else {
+              alert("حدث خطأ: " + JSON.stringify(data.errors));
+          }
+      })
+      .catch(error => {
+          console.error("Error:", error);
+      });
+  });
+  });
+
+  // حذف موسم منطقة
+  function deleteAreaSeason(areaSeasonId) {
+    if (confirm('هل أنت متأكد من أنك تريد حذف هذا الموسم؟')) {
+      let csrfToken = document.querySelector('input[name=csrfmiddlewaretoken]').value;
+
+      fetch(`/areaseasons/delete/${areaSeasonId}/`, {
+        method: 'POST',
+        headers: {
+          'X-CSRFToken': csrfToken,
+          'X-Requested-With': 'XMLHttpRequest'
+        },
+        body: JSON.stringify({ area_season_id: areaSeasonId })
+      })
+        .then(response => response.json())
+        .then(data => {
+          if (data.success) {
+            document.getElementById(`row-${areaSeasonId}`).remove();
+            alert(data.message);
+          } else {
+            alert('حدث خطأ: ' + data.error);
+          }
+        });
+    }
+  }
+</script>
+{% endblock %}

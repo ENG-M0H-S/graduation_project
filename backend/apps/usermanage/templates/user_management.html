@@ -1,0 +1,464 @@
+{% extends layout_path %}
+{% load static %}
+{% load i18n %}
+
+{% block title %}إدارة المستخدمين{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <h5 class="mb-0">إدارة المستخدمين</h5>
+        {% if perms.accounts.add_profile %}
+        <button class="btn btn-success" data-bs-toggle="offcanvas" data-bs-target="#offcanvasAddUser">
+            <i class="ri-user-add-line me-1"></i> مستخدم جديد
+        </button>
+        {% endif %}
+    </div>
+
+    <div class="card-body">
+        <div class="row mb-3 g-3">
+            <div class="col-md-4">
+                <input type="text" id="searchInput" class="form-control" placeholder="ابحث بالمستخدم أو البريد...">
+            </div>
+            <div class="col-md-3">
+                <select class="form-select" id="typeFilter">
+                    <option value="">كل الأنواع</option>
+                    <option value="farmer">مزارع</option>
+                    <option value="merchant">تاجر</option>
+                    <option value="manager">إداري</option>
+                </select>
+            </div>
+            <div class="col-md-3">
+                <select class="form-select" id="areaFilter">
+                    <option value="">كل المناطق</option>
+                    {% for area in areas %}
+                    <option value="{{ area.id }}">{{ area.area_name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-2">
+                <button class="btn btn-outline-secondary w-100" id="resetFilters">
+                    <i class="ri-close-line"></i> إعادة تعيين
+                </button>
+            </div>
+        </div>
+
+        <div class="table-responsive">
+            <table class="table table-hover align-middle">
+                <thead class="table-light">
+                    <tr>
+                        <th width="70px">#</th>
+                        <th>المستخدم</th>
+                        <th>معلومات الاتصال</th>
+                        <th width="120px">النوع</th>
+                        <th width="150px">المنطقة</th>
+                        <th width="150px">المجموعة</th>
+                        {% if perms.accounts.change_profile or perms.accounts.delete_profile %}
+                        <th width="100px">الإجراءات</th>
+                        {% endif %}
+                    </tr>
+                </thead>
+                <tbody id="usersTable">
+                    {% for user in users %}
+                    <tr class="user-row" 
+                        data-user-type="{{ user.profile.user_type }}"
+                        data-area-id="{{ user.profile.area.id|default:'' }}">
+                        <td class="fw-semibold">{{ forloop.counter }}</td>
+                        <td>
+                            <div class="d-flex align-items-center">
+                                <div class="avatar avatar-sm me-3">
+                                    <span class="avatar-initial rounded-circle bg-label-{{ user.profile.user_type|default:'primary' }}">
+                                        {{ user.username|first|upper }}
+                                    </span>
+                                </div>
+                                <div>
+                                    <span class="d-block fw-medium">{{ user.username }}</span>
+                                    <small class="text-muted">{{ user.profile.get_user_type_display }}</small>
+                                </div>
+                            </div>
+                        </td>
+                        <td>
+                            <div class="d-flex flex-column">
+                                <span>{{ user.email }}</span>
+                                <small class="text-muted">{{ user.profile.phone_number|default:'-' }}</small>
+                            </div>
+                        </td>
+                        <td>
+                            <span class="badge 
+                                {% if user.profile.user_type == 'farmer' %}bg-label-success
+                                {% elif user.profile.user_type == 'merchant' %}bg-label-primary
+                                {% else %}bg-label-info{% endif %}">
+                                {{ user.profile.get_user_type_display }}
+                            </span>
+                        </td>
+                        <td>
+                            {% if user.profile.area %}
+                            <span class="badge bg-label-secondary">{{ user.profile.area.area_name }}</span>
+                            {% else %}
+                            <span class="text-muted">-</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if user.groups.first %}
+                            <span class="badge bg-label-warning">{{ user.groups.first.name }}</span>
+                            {% else %}
+                            <span class="text-muted">-</span>
+                            {% endif %}
+                        </td>
+                        {% if perms.accounts.change_profile or perms.accounts.delete_profile %}
+                        <td>
+                            <div class="d-flex gap-2">
+                                {% if perms.accounts.change_profile %}
+                                <button class="btn btn-sm btn-icon btn-outline-primary edit-user"
+                                        data-user-id="{{ user.id }}"
+                                        data-username="{{ user.username }}"
+                                        data-email="{{ user.email }}"
+                                        data-phone="{{ user.profile.phone_number }}"
+                                        data-user-type="{{ user.profile.user_type }}"
+                                        data-area-id="{{ user.profile.area.id|default:'' }}"
+                                        data-group-id="{{ user.groups.first.id|default:'' }}"
+                                        data-bs-toggle="offcanvas"
+                                        data-bs-target="#offcanvasAddUser">
+                                    <i class="ri-pencil-line"></i>
+                                </button>
+                                {% endif %}
+                                {% if perms.accounts.delete_profile %}
+                                <button class="btn btn-sm btn-icon btn-outline-danger delete-user"
+                                        data-user-id="{{ user.id }}">
+                                    <i class="ri-delete-bin-line"></i>
+                                </button>
+                                {% endif %}
+                            </div>
+                        </td>
+                        {% endif %}
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="{% if perms.accounts.change_profile or perms.accounts.delete_profile %}7{% else %}6{% endif %}" class="text-center py-4">
+                            <img src="{% static 'img/illustrations/no-data.svg' %}" alt="لا توجد بيانات" width="120" class="mb-3">
+                            <p class="text-muted">لا توجد مستخدمين متاحين</p>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        {% if is_paginated %}
+        <div class="card-footer d-flex justify-content-between align-items-center">
+            <div class="text-muted small">
+                عرض <span id="visibleCount">{{ users|length }}</span> من أصل {{ paginator.count }} مستخدم
+            </div>
+            <nav aria-label="Page navigation">
+                <ul class="pagination pagination-sm mb-0">
+                    {% if page_obj.has_previous %}
+                    <li class="page-item">
+                        <a class="page-link" href="?page={{ page_obj.previous_page_number }}" aria-label="السابق">
+                            <span aria-hidden="true">&laquo;</span>
+                        </a>
+                    </li>
+                    {% endif %}
+                    
+                    {% for num in page_obj.paginator.page_range %}
+                    {% if page_obj.number == num %}
+                    <li class="page-item active"><a class="page-link" href="#">{{ num }}</a></li>
+                    {% else %}
+                    <li class="page-item"><a class="page-link" href="?page={{ num }}">{{ num }}</a></li>
+                    {% endif %}
+                    {% endfor %}
+                    
+                    {% if page_obj.has_next %}
+                    <li class="page-item">
+                        <a class="page-link" href="?page={{ page_obj.next_page_number }}" aria-label="التالي">
+                            <span aria-hidden="true">&raquo;</span>
+                        </a>
+                    </li>
+                    {% endif %}
+                </ul>
+            </nav>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- نافذة إضافة/تعديل مستخدم -->
+{% if perms.accounts.add_profile or perms.accounts.change_profile %}
+<div class="offcanvas offcanvas-end" tabindex="-1" id="offcanvasAddUser">
+    <div class="offcanvas-header border-bottom">
+        <h5 class="offcanvas-title" id="offcanvasLabel">إضافة مستخدم جديد</h5>
+        <button type="button" class="btn-close text-reset" data-bs-dismiss="offcanvas"></button>
+    </div>
+    <div class="offcanvas-body">
+        <form id="userForm" class="needs-validation" novalidate>
+            {% csrf_token %}
+            <input type="hidden" id="userId" name="userId">
+            
+            <div class="mb-3">
+                <label for="username" class="form-label">اسم المستخدم <span class="text-danger">*</span></label>
+                <input type="text" class="form-control" id="username" name="username" required>
+                <div class="invalid-feedback">يرجى إدخال اسم المستخدم</div>
+            </div>
+
+            <div class="mb-3">
+                <label for="email" class="form-label">البريد الإلكتروني <span class="text-danger">*</span></label>
+                <input type="email" class="form-control" id="email" name="email" required>
+                <div class="invalid-feedback">يرجى إدخال بريد إلكتروني صحيح</div>
+            </div>
+
+            <div class="mb-3">
+                <label for="phone" class="form-label">رقم الهاتف <span class="text-danger">*</span></label>
+                <input type="tel" class="form-control" id="phone" name="phone" required>
+                <div class="invalid-feedback">يرجى إدخال رقم الهاتف</div>
+            </div>
+
+            <div class="mb-3">
+                <label for="userType" class="form-label">نوع المستخدم <span class="text-danger">*</span></label>
+                <select class="form-select" id="userType" name="userType" required>
+                    <option value="">اختر النوع</option>
+                    <option value="farmer">مزارع</option>
+                    <option value="merchant">تاجر</option>
+                    <option value="manager">إداري</option>
+                </select>
+                <div class="invalid-feedback">يرجى اختيار نوع المستخدم</div>
+            </div>
+
+            <div class="mb-3">
+                <label for="area" class="form-label">المنطقة</label>
+                <select class="form-select" id="area" name="area">
+                    <option value="">اختر المنطقة</option>
+                    {% for area in areas %}
+                    <option value="{{ area.id }}">{{ area.area_name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="mb-3">
+                <label for="group" class="form-label">مجموعة الصلاحيات</label>
+                <select class="form-select" id="group" name="group">
+                    <option value="">اختر المجموعة</option>
+                    {% for group in groups %}
+                    <option value="{{ group.id }}">{{ group.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="mb-3" id="passwordField">
+                <label for="password" class="form-label">كلمة المرور <span class="text-danger">*</span></label>
+                <input type="password" class="form-control" id="password" name="password" required>
+                <div class="invalid-feedback">يرجى إدخال كلمة المرور</div>
+                <div class="form-text">يجب أن تحتوي على 8 أحرف على الأقل</div>
+            </div>
+
+            <div class="d-flex justify-content-end gap-2 mt-4">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="offcanvas">إلغاء</button>
+                <button type="submit" class="btn btn-primary" id="submitBtn">حفظ</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endif %}
+
+<!-- Modal تأكيد الحذف -->
+<div class="modal fade" id="confirmDeleteModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">تأكيد الحذف</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <p>هل أنت متأكد من رغبتك في حذف هذا المستخدم؟</p>
+                <p class="text-danger">لا يمكن التراجع عن هذا الإجراء!</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">إلغاء</button>
+                <button type="button" class="btn btn-danger" id="confirmDelete">حذف</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block vendor_js %}
+<script>
+  document.addEventListener("DOMContentLoaded", function() {
+      // البحث والتصفية
+      const searchInput = document.getElementById('searchInput');
+      const typeFilter = document.getElementById('typeFilter');
+      const areaFilter = document.getElementById('areaFilter');
+      const resetBtn = document.getElementById('resetFilters');
+      
+      function filterUsers() {
+          const searchTerm = searchInput.value.toLowerCase();
+          const typeValue = typeFilter.value;
+          const areaValue = areaFilter.value;
+          let visibleCount = 0;
+          
+          document.querySelectorAll('.user-row').forEach(row => {
+              const username = row.querySelector('td:nth-child(2)').textContent.toLowerCase();
+              const email = row.querySelector('td:nth-child(3)').textContent.toLowerCase();
+              const userType = row.dataset.userType;
+              const areaId = row.dataset.areaId;
+              
+              const matchesSearch = searchTerm === '' || 
+                                  username.includes(searchTerm) || 
+                                  email.includes(searchTerm);
+              
+              const matchesType = typeValue === '' || userType === typeValue;
+              const matchesArea = areaValue === '' || areaId === areaValue;
+              
+              if (matchesSearch && matchesType && matchesArea) {
+                  row.style.display = '';
+                  visibleCount++;
+              } else {
+                  row.style.display = 'none';
+              }
+          });
+          
+          document.getElementById('visibleCount').textContent = visibleCount;
+      }
+      
+      searchInput.addEventListener('input', filterUsers);
+      typeFilter.addEventListener('change', filterUsers);
+      areaFilter.addEventListener('change', filterUsers);
+      resetBtn.addEventListener('click', function() {
+          searchInput.value = '';
+          typeFilter.value = '';
+          areaFilter.value = '';
+          filterUsers();
+      });
+      
+      // إدارة النموذج
+      const userForm = document.getElementById('userForm');
+      const passwordField = document.getElementById('passwordField');
+      
+      userForm.addEventListener('submit', function(e) {
+          e.preventDefault();
+          
+          if (!this.checkValidity()) {
+              e.stopPropagation();
+              this.classList.add('was-validated');
+              return;
+          }
+          
+          const formData = new FormData(this);
+          const isEdit = !!formData.get('userId');
+          const url = isEdit ? `/users/edit/${formData.get('userId')}/` : '/users/';
+          const method = isEdit ? 'PUT' : 'POST';
+          
+          // تحضير البيانات للإرسال
+          const requestData = {
+              username: formData.get('username'),
+              email: formData.get('email'),
+              phone_number: formData.get('phone'),  // تم تصحيح اسم الحقل
+              user_type: formData.get('userType'),
+              area_id: formData.get('area'),       // تم تصحيح اسم الحقل
+              group_id: formData.get('group')      // تم تصحيح اسم الحقل
+          };
+          
+          // إضافة كلمة المرور فقط في حالة الإضافة وليس التعديل
+          if (!isEdit) {
+              requestData.password = formData.get('password');
+          }
+          
+          fetch(url, {
+              method: method,
+              headers: {
+                  'X-CSRFToken': '{{ csrf_token }}',
+                  'Content-Type': 'application/json',
+                  'X-Requested-With': 'XMLHttpRequest'
+              },
+              body: JSON.stringify(requestData)
+          })
+          .then(response => {
+              if (!response.ok) {
+                  throw new Error('Network response was not ok');
+              }
+              return response.json();
+          })
+          .then(data => {
+              if (data.success) {
+                  location.reload();
+              } else {
+                  alert(data.error || 'حدث خطأ أثناء الحفظ');
+              }
+          })
+          .catch(error => {
+              console.error('Error:', error);
+              alert('حدث خطأ في الاتصال بالخادم: ' + error.message);
+          });
+      });
+      
+      // إعداد النموذج للتعديل
+      document.querySelectorAll('.edit-user').forEach(btn => {
+          btn.addEventListener('click', function() {
+              document.getElementById('offcanvasLabel').textContent = "تعديل مستخدم";
+              document.getElementById('submitBtn').textContent = "تحديث";
+              document.getElementById('userId').value = this.dataset.userId;
+              document.getElementById('username').value = this.dataset.username;
+              document.getElementById('email').value = this.dataset.email;
+              document.getElementById('phone').value = this.dataset.phone;  // تم تصحيح اسم الحقل
+              document.getElementById('userType').value = this.dataset.userType;
+              document.getElementById('area').value = this.dataset.areaId;  // تم تصحيح اسم الحقل
+              document.getElementById('group').value = this.dataset.groupId; // تم تصحيح اسم الحقل
+              
+              // إخفاء حقل كلمة المرور عند التعديل
+              passwordField.style.display = 'none';
+              passwordField.querySelector('input').removeAttribute('required');
+          });
+      });
+      
+      // إعادة تعيين النموذج عند إغلاق Offcanvas
+      document.getElementById('offcanvasAddUser').addEventListener('hidden.bs.offcanvas', function() {
+          userForm.reset();
+          userForm.classList.remove('was-validated');
+          document.getElementById('offcanvasLabel').textContent = "إضافة مستخدم جديد";
+          document.getElementById('submitBtn').textContent = "حفظ";
+          passwordField.style.display = 'block';
+          passwordField.querySelector('input').setAttribute('required', '');
+      });
+      
+      // تأكيد الحذف
+      let userIdToDelete = null;
+      const deleteModal = new bootstrap.Modal('#confirmDeleteModal');
+      
+      document.querySelectorAll('.delete-user').forEach(btn => {
+          btn.addEventListener('click', function() {
+              userIdToDelete = this.dataset.userId;
+              deleteModal.show();
+          });
+      });
+      
+      document.getElementById('confirmDelete').addEventListener('click', function() {
+          if (userIdToDelete) {
+              fetch(`/users/delete/${userIdToDelete}/`, {
+                  method: 'POST',
+                  headers: {
+                      'X-CSRFToken': '{{ csrf_token }}',
+                      'X-Requested-With': 'XMLHttpRequest'
+                  }
+              })
+              .then(response => {
+                  if (!response.ok) {
+                      throw new Error('Network response was not ok');
+                  }
+                  return response.json();
+              })
+              .then(data => {
+                  if (data.success) {
+                      location.reload();
+                  } else {
+                      alert(data.error || 'حدث خطأ أثناء الحذف');
+                  }
+                  deleteModal.hide();
+              })
+              .catch(error => {
+                  console.error('Error:', error);
+                  alert('حدث خطأ في الاتصال بالخادم: ' + error.message);
+                  deleteModal.hide();
+              });
+          }
+      });
+  });
+</script>
+{% endblock %}

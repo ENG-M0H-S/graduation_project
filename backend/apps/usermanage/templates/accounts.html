@@ -1,0 +1,378 @@
+{% extends layout_path %}
+
+{% load i18n %}
+
+{% block title %}إدارة الحسابات البنكية{% endblock title %}
+
+{% block content %}
+<div class="card">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <h5 class="mb-0">💳 إدارة الحسابات البنكية</h5>
+        <div class="d-flex gap-2">
+            <!-- حقل البحث -->
+            <form method="get" class="d-flex me-2">
+                <div class="input-group input-group-sm">
+                    <input type="text" 
+                           name="search" 
+                           class="form-control" 
+                           placeholder="ابحث بالاسم أو رقم الحساب..." 
+                           value="{{ current_search }}">
+                    <button class="btn btn-info" type="submit">
+                        <i class="ri-search-line"></i>
+                    </button>
+                    {% if current_search %}
+                    <a href="{% url 'accounts' %}" class="btn btn-outline-secondary">
+                        <i class="ri-close-line"></i>
+                    </a>
+                    {% endif %}
+                </div>
+            </form>
+            
+            <button class="btn btn-info" data-bs-toggle="modal" data-bs-target="#filterModal">
+                <i class="ri-filter-line me-1"></i> تصفية
+            </button>
+        </div>
+    </div>
+
+    <div class="card-body">
+        <!-- بطاقات الإحصائيات -->
+        <div class="row mb-4">
+            <div class="col-md-4">
+                <div class="card bg-label-primary">
+                    <div class="card-body">
+                        <h6 class="card-title">إجمالي الحسابات</h6>
+                        <h3 class="card-text">{{ total_accounts }}</h3>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="card bg-label-success">
+                    <div class="card-body">
+                        <h6 class="card-title">الحسابات المفعلة</h6>
+                        <h3 class="card-text">{{ active_accounts }}</h3>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="card bg-label-danger">
+                    <div class="card-body">
+                        <h6 class="card-title">الحسابات المعطلة</h6>
+                        <h3 class="card-text">{{ inactive_accounts }}</h3>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="table-responsive">
+            <table class="table table-hover table-striped align-middle">
+                <thead class="table-light">
+                    <tr>
+                        <th width="60px">#</th>
+                        <th>المستخدم</th>
+                        <th>الحساب</th>
+                        <th>الرصيد</th>
+                        <th width="120px">الحالة</th>
+                        <th width="220px" class="text-center">الإجراءات</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for account in all_accounts %}
+                    <tr data-status="{{ account.status }}" 
+                        data-user-type="{{ account.user.profile.user_type|default:'' }}">
+                        <td class="fw-semibold">{{ forloop.counter }}</td>
+                        <td>
+                            <div class="d-flex align-items-center">
+                                <div class="avatar avatar-sm me-3">
+                                    <span class="avatar-initial rounded-circle bg-label-primary">
+                                        {{ account.user.username|first|upper }}
+                                    </span>
+                                </div>
+                                <div>
+                                    <span class="fw-medium d-block">{{ account.user.username }}</span>
+                                    <small class="text-muted">{{ account.user.profile.get_user_type_display|default:"-" }}</small>
+                                </div>
+                            </div>
+                        </td>
+                        <td>
+                            <span class="fw-medium">{{ account.account_number }}</span>
+                        </td>
+                        <td>
+                            <span class="fw-bold text-success">${{ account.balance }}</span>
+                        </td>
+                        <td>
+                            <span class="badge bg-{% if account.status == 'active' %}success{% else %}danger{% endif %}">
+                                {{ account.get_status_display }}
+                            </span>
+                        </td>
+                        <td>
+                            <div class="d-flex gap-2 justify-content-center">
+                                <!-- أزرار الإجراءات -->
+                                <button class="btn btn-icon btn-success btn-sm open-transaction-modal"
+                                    data-bs-toggle="offcanvas"
+                                    data-bs-target="#transactionModal"
+                                    data-action="deposit"
+                                    data-account-id="{{ account.id }}"
+                                    data-account-number="{{ account.account_number }}"
+                                    title="إيداع">
+                                    <i class="ri-money-dollar-circle-line"></i>
+                                </button>
+                        
+                                <button class="btn btn-icon btn-warning btn-sm open-transaction-modal"
+                                    data-bs-toggle="offcanvas"
+                                    data-bs-target="#transactionModal"
+                                    data-action="withdraw"
+                                    data-account-id="{{ account.id }}"
+                                    data-account-number="{{ account.account_number }}"
+                                    title="سحب">
+                                    <i class="ri-money-euro-circle-line"></i>
+                                </button>
+                        
+                                <form method="post" action="{% url 'toggle_account_status' account.id %}" class="d-inline">
+                                    {% csrf_token %}
+                                    <button type="submit" class="btn btn-icon btn-{% if account.status == 'active' %}danger{% else %}primary{% endif %} btn-sm"
+                                        title="{% if account.status == 'active' %}تعطيل{% else %}تفعيل{% endif %}">
+                                        <i class="ri-{% if account.status == 'active' %}close-circle-line{% else %}check-double-line{% endif %}"></i>
+                                    </button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="6" class="text-center py-4">
+                            <img src="{% static 'img/illustrations/no-data.svg' %}" alt="لا توجد بيانات" width="120" class="mb-3">
+                            <p class="text-muted">لا توجد حسابات متاحة</p>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        {% if is_paginated %}
+        <div class="card-footer d-flex justify-content-between align-items-center">
+            <div class="text-muted small">
+                عرض <span class="filtered-count">{{ all_accounts|length }}</span> من أصل {{ paginator.count }} حساب
+            </div>
+            <nav aria-label="Page navigation">
+                <ul class="pagination pagination-sm mb-0">
+                    {% if page_obj.has_previous %}
+                    <li class="page-item">
+                        <a class="page-link" href="?page={{ num }}{% if request.GET.status %}&status={{ request.GET.status }}{% endif %}{% if request.GET.user_type %}&user_type={{ request.GET.user_type }}{% endif %}{% if request.GET.search %}&search={{ request.GET.search }}{% endif %}" 
+                           aria-label="السابق">
+                           {{ num }}
+                            <span aria-hidden="true">&laquo;</span>
+                        </a>
+                    </li>
+                    {% endif %}
+                    
+                    {% for num in page_obj.paginator.page_range %}
+                    {% if page_obj.number == num %}
+                    <li class="page-item active"><a class="page-link" href="#">{{ num }}</a></li>
+                    {% else %}
+                    <li class="page-item"><a class="page-link" 
+                        href="?page={{ num }}{% if request.GET.status %}&status={{ request.GET.status }}{% endif %}{% if request.GET.user_type %}&user_type={{ request.GET.user_type }}{% endif %}">{{ num }}</a></li>
+                    {% endif %}
+                    {% endfor %}
+                    
+                    {% if page_obj.has_next %}
+                    <li class="page-item">
+                        <a class="page-link" 
+                           href="?page={{ page_obj.next_page_number }}{% if request.GET.status %}&status={{ request.GET.status }}{% endif %}{% if request.GET.user_type %}&user_type={{ request.GET.user_type }}{% endif %}" 
+                           aria-label="التالي">
+                            <span aria-hidden="true">&raquo;</span>
+                        </a>
+                    </li>
+                    {% endif %}
+                </ul>
+            </nav>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- نافذة الإيداع والسحب -->
+<div class="offcanvas offcanvas-end" tabindex="-1" id="transactionModal" aria-labelledby="transactionModalLabel">
+    <div class="offcanvas-header border-bottom">
+        <h5 id="transactionModalLabel" class="offcanvas-title">إجراء معاملة</h5>
+        <button type="button" class="btn-close text-reset" data-bs-dismiss="offcanvas" aria-label="إغلاق"></button>
+    </div>
+    <div class="offcanvas-body">
+        <form id="AccountForm" method="post" class="needs-validation" novalidate>
+            {% csrf_token %}
+            <input type="hidden" id="transaction-account-id" name="account_id">
+            <input type="hidden" id="transaction-action" name="action">
+
+            <div class="mb-3">
+                <label for="transaction-account-number" class="form-label">رقم الحساب</label>
+                <input type="text" class="form-control bg-light" id="transaction-account-number" readonly>
+            </div>
+
+            <div class="mb-3">
+                <label for="transaction-amount" class="form-label">المبلغ <span class="text-danger">*</span></label>
+                <div class="input-group">
+                    <span class="input-group-text">$</span>
+                    <input type="number" class="form-control" id="transaction-amount" name="amount" required step="0.01" min="0.01">
+                    <div class="invalid-feedback">يرجى إدخال مبلغ صحيح</div>
+                </div>
+            </div>
+
+            <!-- أزرار المبالغ السريعة -->
+            <div class="mb-4">
+                <div class="d-flex gap-2 flex-wrap">
+                    <button type="button" class="btn btn-outline-secondary amount-btn" data-value="100">+ 100</button>
+                    <button type="button" class="btn btn-outline-secondary amount-btn" data-value="500">+ 500</button>
+                    <button type="button" class="btn btn-outline-secondary amount-btn" data-value="1000">+ 1,000</button>
+                    <button type="button" class="btn btn-outline-secondary amount-btn" data-value="5000">+ 5,000</button>
+                </div>
+            </div>
+
+            <button type="submit" id="transaction-submit-button" class="btn btn-primary w-100">
+                <i class="ri-check-line me-1"></i> تأكيد
+            </button>
+        </form>
+    </div>
+</div>
+
+<!-- مودال التصفية -->
+<div class="modal fade" id="filterModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">تصفية الحسابات</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="إغلاق"></button>
+            </div>
+            <form method="get" action="{% url 'accounts' %}">
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label for="filterStatus" class="form-label">حالة الحساب</label>
+                        <select class="form-select" id="filterStatus" name="status">
+                            <option value="">الكل</option>
+                            <option value="active" {% if request.GET.status == 'active' %}selected{% endif %}>مفعل</option>
+                            <option value="inactive" {% if request.GET.status == 'inactive' %}selected{% endif %}>معطل</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label for="filterUserType" class="form-label">نوع المستخدم</label>
+                        <select class="form-select" id="filterUserType" name="user_type">
+                            <option value="">الكل</option>
+                            <option value="farmer" {% if request.GET.user_type == 'farmer' %}selected{% endif %}>مزارع</option>
+                            <option value="merchant" {% if request.GET.user_type == 'merchant' %}selected{% endif %}>تاجر</option>
+                            <option value="customer" {% if request.GET.user_type == 'customer' %}selected{% endif %}>عميل</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">إلغاء</button>
+                    <button type="submit" class="btn btn-primary">تطبيق التصفية</button>
+                    {% if request.GET.status or request.GET.user_type or request.GET.search %}
+                    <a href="{% url 'accounts' %}" class="btn btn-danger">إعادة تعيين</a>
+                    {% endif %}
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block vendor_js %}
+<script>
+    document.addEventListener("DOMContentLoaded", function() {
+        // إدارة نافذة المعاملات
+        const transactionButtons = document.querySelectorAll(".open-transaction-modal");
+        const accountNumberInput = document.getElementById("transaction-account-number");
+        const accountIdInput = document.getElementById("transaction-account-id");
+        const actionInput = document.getElementById("transaction-action");
+        const modalTitle = document.getElementById("transactionModalLabel");
+        const submitButton = document.getElementById("transaction-submit-button");
+        const transactionForm = document.getElementById("AccountForm");
+        const amountInput = document.getElementById("transaction-amount");
+    
+        transactionButtons.forEach(button => {
+            button.addEventListener("click", function() {
+                const accountNumber = this.getAttribute("data-account-number");
+                const accountId = this.getAttribute("data-account-id");
+                const action = this.getAttribute("data-action");
+    
+                accountNumberInput.value = accountNumber;
+                accountIdInput.value = accountId;
+                actionInput.value = action;
+    
+                if (action === "deposit") {
+                    modalTitle.textContent = `إيداع مبلغ في الحساب #${accountNumber}`;
+                    submitButton.innerHTML = '<i class="ri-money-dollar-circle-line me-1"></i> تأكيد الإيداع';
+                    submitButton.classList.remove("btn-warning");
+                    submitButton.classList.add("btn-primary");
+                    transactionForm.action = `/accounts/deposit/${accountId}/`;
+                } else if (action === "withdraw") {
+                    modalTitle.textContent = `سحب مبلغ من الحساب #${accountNumber}`;
+                    submitButton.innerHTML = '<i class="ri-money-euro-circle-line me-1"></i> تأكيد السحب';
+                    submitButton.classList.remove("btn-primary");
+                    submitButton.classList.add("btn-warning");
+                    transactionForm.action = `/accounts/withdraw/${accountId}/`;
+                }
+            });
+        });
+    
+        // فلترة سريعة بدون إعادة تحميل الصفحة
+        const applyFilters = () => {
+            const status = document.getElementById('filterStatus').value;
+            const userType = document.getElementById('filterUserType').value;
+            
+            document.querySelectorAll('tbody tr').forEach(row => {
+                const rowStatus = row.dataset.status;
+                const rowUserType = row.dataset.userType;
+                
+                const statusMatch = !status || rowStatus === status;
+                const userTypeMatch = !userType || rowUserType === userType;
+                
+                row.style.display = (statusMatch && userTypeMatch) ? '' : 'none';
+            });
+            
+            // تحديث عدد العناصر المعروضة
+            const visibleCount = document.querySelectorAll('tbody tr:not([style*="display: none"])').length;
+            document.querySelector('.filtered-count').textContent = visibleCount;
+        };
+    
+        // تطبيق الفلترة عند تغيير القيم
+        document.getElementById('filterStatus').addEventListener('change', applyFilters);
+        document.getElementById('filterUserType').addEventListener('change', applyFilters);
+    
+        // التحقق من صحة النموذج
+        transactionForm.addEventListener('submit', function(e) {
+            if (!this.checkValidity()) {
+                e.preventDefault();
+                e.stopPropagation();
+            }
+            this.classList.add('was-validated');
+        }, false);
+    });
+</script>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        // الحصول على جميع أزرار المبالغ السريعة
+        const amountButtons = document.querySelectorAll('.amount-btn');
+        
+        // الحصول على حقل المبلغ
+        const amountInput = document.getElementById('transaction-amount');
+        
+        // إضافة حدث النقر لكل زر
+        amountButtons.forEach(button => {
+            button.addEventListener('click', function() {
+                // الحصول على قيمة الزر من سمة data-value
+                const value = this.getAttribute('data-value');
+                
+                // تعبئة حقل المبلغ بالقيمة
+                amountInput.value = value;
+                
+                // تشغيل التحقق من الصحة إذا كان موجوداً
+                if (amountInput.checkValidity) {
+                    amountInput.checkValidity();
+                }
+            });
+        });
+    });
+</script>
+{% endblock vendor_js %}

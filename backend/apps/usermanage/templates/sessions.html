@@ -1,0 +1,181 @@
+{% extends layout_path %}
+
+{% load i18n %}
+
+{% block title %}إدارة الجلسات النشطة{% endblock title %}
+
+{% block content %}
+<div class="card">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <h5 class="mb-0">الجلسات النشطة</h5>
+        <div class="d-flex">
+            <input type="text" id="sessionSearch" class="form-control form-control-sm w-auto me-2" placeholder="ابحث...">
+            <button class="btn btn-sm btn-outline-secondary" id="refreshBtn">
+                <i class="ri-refresh-line"></i> تحديث
+            </button>
+        </div>
+    </div>
+    
+    <div class="table-responsive">
+        <table class="table table-hover" id="sessionsTable">
+            <thead class="table-light">
+                <tr>
+                    <th width="15%">المستخدم</th>
+                    <th width="15%">عنوان IP</th>
+                    <th width="12%">الحالة</th>
+                    <th width="18%">الجهاز</th>
+                    <th width="15%">آخر نشاط</th>
+                    <th width="15%">تاريخ الانتهاء</th>
+                </tr>
+            </thead>
+            <tbody class="table-border-bottom-0">
+                {% for session in sessions %}
+                <tr class="{% if not session.is_valid %}table-danger{% endif %}">
+                    <td>
+                        <div class="d-flex align-items-center">
+                            <div class="avatar avatar-xs me-2">
+                                <span class="avatar-initial rounded-circle bg-label-primary">
+                                    {{ session.user.username|first|upper }}
+                                </span>
+                            </div>
+                            <div>
+                                <span class="fw-medium d-block">{{ session.user.username }}</span>
+                                <small class="text-muted">{{ session.user.get_full_name|default:"-" }}</small>
+                            </div>
+                        </div>
+                    </td>
+                    <td>
+                        <span class="badge bg-label-info">{{ session.ip }}</span>
+                    </td>
+                    <td>
+                        <span class="badge {% if session.is_valid %}bg-label-success{% else %}bg-label-danger{% endif %}">
+                            {% if session.is_valid %}
+                            <i class="ri-check-line me-1"></i> نشطة
+                            {% else %}
+                            <i class="ri-close-line me-1"></i> منتهية
+                            {% endif %}
+                        </span>
+                    </td>
+                    <td>
+                        <div class="device-info">
+                            <span class="d-block fw-medium">{{ session.browser }}</span>
+                            <small class="text-muted">{{ session.os }}</small>
+                        </div>
+                    </td>
+                    <td>
+                        <span class="d-block">{{ session.last_activity|date:"Y-m-d" }}</span>
+                        <small class="text-muted">{{ session.last_activity|time:"H:i:s" }}</small>
+                    </td>
+                    <td>
+                        <span class="d-block">{{ session.expire_date|date:"Y-m-d" }}</span>
+                        <small class="text-muted">{{ session.expire_date|time:"H:i:s" }}</small>
+                        {% if session.is_valid %}
+                        <div class="text-success small">
+                            <i class="ri-time-line"></i> 
+                            تنتهي {{ session.expire_date }}
+                        </div>
+                        {% endif %}
+                    </td>
+                    
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="7" class="text-center py-4 text-muted">لا توجد جلسات متاحة</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    
+    <div class="card-footer d-flex justify-content-between align-items-center">
+        <div class="text-muted small">
+            عرض <span id="visibleCount">{{ sessions|length }}</span> من أصل {{ sessions|length }} جلسة
+        </div>
+        <div>
+            <button class="btn btn-sm btn-outline-danger" id="terminateAllBtn">
+                <i class="ri-shut-down-line me-1"></i> إنهاء جميع الجلسات
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- Modal تأكيد إنهاء الجلسات -->
+<div class="modal fade" id="confirmTerminateModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">تأكيد الإجراء</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <p>هل أنت متأكد من رغبتك في إنهاء جميع الجلسات النشطة؟</p>
+                <p class="text-danger">سيتم تسجيل خروج جميع المستخدمين فوراً!</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">إلغاء</button>
+                <button type="button" class="btn btn-danger" id="confirmTerminate">تأكيد</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block vendor_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // وظيفة البحث
+    const searchInput = document.getElementById('sessionSearch');
+    searchInput.addEventListener('keyup', function() {
+        const filter = this.value.toLowerCase();
+        const rows = document.querySelectorAll('#sessionsTable tbody tr');
+        let visibleCount = 0;
+        
+        rows.forEach(row => {
+            const text = row.textContent.toLowerCase();
+            if (text.includes(filter)) {
+                row.style.display = '';
+                visibleCount++;
+            } else {
+                row.style.display = 'none';
+            }
+        });
+        
+        document.getElementById('visibleCount').textContent = visibleCount;
+    });
+    
+    // زر التحديث
+    document.getElementById('refreshBtn').addEventListener('click', function() {
+        window.location.reload();
+    });
+    
+    
+    // زر إنهاء جميع الجلسات
+    const terminateModal = new bootstrap.Modal('#confirmTerminateModal');
+    document.getElementById('terminateAllBtn').addEventListener('click', function() {
+        terminateModal.show();
+    });
+    
+    document.getElementById('confirmTerminate').addEventListener('click', function() {
+        fetch("{% url 'terminate_all_sessions' %}", {
+            method: 'POST',
+            headers: {
+                'X-CSRFToken': '{{ csrf_token }}',
+                'Content-Type': 'application/json'
+            }
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                alert('تم إنهاء ' + data.count + ' جلسة بنجاح');
+                window.location.reload();
+            } else {
+                alert(data.error || 'حدث خطأ أثناء إنهاء الجلسات');
+            }
+        })
+        .catch(error => {
+            alert('حدث خطأ في الاتصال بالخادم');
+        });
+    });
+});
+</script>
+{% endblock %}

@@ -1,0 +1,214 @@
+{% extends layout_path %}
+{% load static %}
+{% load i18n %}
+
+{% block title %}إدارة المحافظات{% endblock %}
+
+{% block content %}
+
+
+
+<!-- جدول المحافظات -->
+<div class="card mt-3">
+  <div class="card-header d-flex justify-content-between align-items-center">
+    <h5 class="mb-0">المحافظات</h5>
+    <!-- زر الإضافة مع التحقق من الصلاحية -->
+    {% if perms.generals.add_governates %}
+    <button class="btn btn-success" data-bs-toggle="offcanvas" data-bs-target="#offcanvasAddGovernate">
+      جديد +
+    </button>
+    {% endif %}
+  </div>
+  <div class="table-responsive text-nowrap">
+    <table class="table table-hover">
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>المحافظة</th>
+          {% if perms.generals.change_governates or perms.generals.delete_governates %}
+          <th>الإجراءات</th>
+          {% endif %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for governate in governates %}
+        <tr id="row-{{ governate.id }}">
+          <td>{{ governate.id }}</td>
+          <td>{{ governate.gv_name }}</td>
+          {% if perms.generals.change_governates or perms.generals.delete_governates %}
+          <td>
+            <div class="dropdown">
+              <button type="button" class="btn p-0 dropdown-toggle hide-arrow" data-bs-toggle="dropdown">
+                <i class="ri-more-2-line"></i>
+              </button>
+
+              <div class="dropdown-menu">
+                {% if perms.generals.change_governates %}
+                <a class="dropdown-item" href="#" 
+                   data-governate-id="{{ governate.id }}" 
+                   data-governate-name="{{ governate.gv_name }}" 
+                   data-bs-toggle="offcanvas" 
+                   data-bs-target="#offcanvasAddGovernate">
+                  <i class="ri-pencil-line me-1"></i> تعديل
+                </a>
+                {% endif %}
+                
+                {% if perms.generals.delete_governates %}
+                <a class="dropdown-item" href="#" onclick="deleteGovernate({{ governate.id }})">
+                  <i class="ri-delete-bin-7-line me-1"></i> حذف
+                </a>
+                {% endif %}
+              </div>
+            </div>
+          </td>
+          {% endif %}
+        </tr>
+        {% empty %}
+        <tr>
+          <td colspan="3" class="text-center">لا توجد بيانات</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- نافذة إضافة أو تعديل محافظة -->
+{% if perms.generals.add_governates or perms.generals.change_governates %}
+<div class="offcanvas offcanvas-end" tabindex="-1" id="offcanvasAddGovernate" aria-labelledby="offcanvasAddGovernateLabel">
+  <div class="offcanvas-header border-bottom">
+    <h5 id="offcanvasAddGovernateLabel" class="offcanvas-title">إضافة/تعديل محافظة</h5>
+    <button type="button" class="btn-close text-reset" data-bs-dismiss="offcanvas"></button>
+  </div>
+  <div class="offcanvas-body">
+    <form id="governateForm">
+      {% csrf_token %}
+      <input type="hidden" id="governate-id" name="governateId">
+      <div class="mb-3">
+        <label for="governate-name" class="form-label">اسم المحافظة</label>
+        <input type="text" class="form-control" id="governate-name" name="governateName" required>
+      </div>
+      <button type="submit" class="btn btn-success" id="governateActionButton">إضافة</button>
+      <button type="reset" class="btn btn-outline-secondary" data-bs-dismiss="offcanvas">إلغاء</button>
+    </form>
+  </div>
+</div>
+{% endif %}
+
+{% endblock content %}
+
+{% block vendor_js %}
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    // عند الضغط على تعديل
+    document.querySelectorAll('[data-bs-toggle="offcanvas"]').forEach(button => {
+      button.addEventListener('click', function () {
+        let governateId = this.getAttribute('data-governate-id');
+        let governateName = this.getAttribute('data-governate-name');
+        
+        document.getElementById('governate-id').value = governateId;
+        document.getElementById('governate-name').value = governateName;
+  
+        // تغيير عنوان الـ Dialog وزر الـ Form بناءً على العملية
+        if (governateId) {
+          document.getElementById('offcanvasAddGovernateLabel').textContent = "تعديل محافظة";
+          document.getElementById('governateActionButton').textContent = "تعديل";
+        } else {
+          document.getElementById('offcanvasAddGovernateLabel').textContent = "إضافة محافظة";
+          document.getElementById('governateActionButton').textContent = "إضافة";
+        }
+      });
+    });
+  
+    // عند إرسال النموذج
+    document.getElementById("governateForm").addEventListener("submit", function (event) {
+      event.preventDefault();
+  
+      let governateId = document.getElementById("governate-id").value;
+      let governateName = document.getElementById("governate-name").value.trim();
+      let csrfToken = document.querySelector("input[name=csrfmiddlewaretoken]").value;
+  
+      if (!governateName) {
+        alert("يرجى إدخال اسم المحافظة");
+        return;
+      }
+  
+      let formData = new FormData();
+      formData.append("gv_name", governateName);
+      formData.append("governateId", governateId);
+  
+      let url = governateId ? "{% url 'edit_governate' %}" : "{% url 'add_governate' %}";
+  
+      fetch(url, {
+        method: "POST",
+        headers: { "X-CSRFToken": csrfToken, "X-Requested-With": "XMLHttpRequest" },
+        body: formData
+      })
+      .then(response => response.json())
+      .then(data => {
+        if (data.success) {
+          let offcanvas = bootstrap.Offcanvas.getInstance(document.getElementById("offcanvasAddGovernate"));
+          offcanvas.hide();
+  
+          if (governateId) {
+            let row = document.getElementById(`row-${governateId}`);
+            row.querySelector("td:nth-child(2)").textContent = governateName;
+          } else {
+            let tableBody = document.querySelector("tbody");
+            let newRow = `<tr id="row-${data.id}">
+              <td>${data.id}</td>
+              <td>${governateName}</td>
+              <td>
+                <div class="dropdown">
+                  <button type="button" class="btn p-0 dropdown-toggle hide-arrow" data-bs-toggle="dropdown">
+                    <i class="ri-more-2-line"></i>
+                  </button>
+                  <div class="dropdown-menu">
+                    <a class="dropdown-item" href="#" 
+                       data-governate-id="${data.id}" 
+                       data-governate-name="${governateName}" 
+                       data-bs-toggle="offcanvas" 
+                       data-bs-target="#offcanvasAddGovernate">
+                      <i class="ri-pencil-line me-1"></i> تعديل
+                    </a>
+                    <a class="dropdown-item" href="#" onclick="deleteGovernate(${data.id})">
+                      <i class="ri-delete-bin-7-line me-1"></i> حذف
+                    </a>
+                  </div>
+                </div>
+              </td>
+            </tr>`;
+            tableBody.insertAdjacentHTML("beforeend", newRow);
+          }
+        } else {
+          alert("خطأ: " + (data.errors ? JSON.stringify(data.errors) : data.message));
+        }
+      })
+      .catch(error => console.error("Error:", error));
+    });
+  });
+  
+  function deleteGovernate(governateId) {
+    if (!confirm("هل أنت متأكد أنك تريد حذف هذه المحافظة؟")) {
+      return;
+    }
+
+    let csrfToken = document.querySelector("input[name=csrfmiddlewaretoken]").value;
+
+    fetch(`/governates/delete/${governateId}/`, {
+      method: "POST",
+      headers: { "X-CSRFToken": csrfToken, "X-Requested-With": "XMLHttpRequest" },
+    })
+    .then(response => response.json())
+    .then(data => {
+      if (data.success) {
+        document.getElementById(`row-${governateId}`).remove();
+        alert("تم حذف المحافظة بنجاح!");
+      } else {
+        alert("خطأ أثناء الحذف: " + (data.error || "حدث خطأ غير معروف"));
+      }
+    })
+    .catch(error => console.error("Error:", error));
+  }
+</script>
+{% endblock %}

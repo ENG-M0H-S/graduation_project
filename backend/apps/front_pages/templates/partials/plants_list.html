@@ -1,0 +1,38 @@
+{% for plant in plants %}
+<div class="col-xl-3 col-lg-4 col-md-6">
+  <div class="card plant-card h-100 border-0 shadow-sm">
+    <div class="card-img-top position-relative overflow-hidden" style="height: 180px;">
+      <img src="{{ plant.image.url }}" alt="{{ plant.plant_name }}" class="img-fluid w-100 h-100" style="object-fit: cover;">
+      <span class="badge bg-success position-absolute top-2 end-2">{{ plant.category.get_category_name_display }}</span>
+    </div>
+    <div class="card-body text-center">
+      <h5 class="card-title ">{{ plant.plant_name }}</h5>
+      <div class="d-flex justify-content-center align-items-center mb-3">
+        <div>
+          <span class="badge bg-label-info me-2">
+            <i class="ri-drop-line me-1"></i> {{ plant.water_requirement }} يوم
+          </span>
+          <span class="badge bg-label-success me-2">
+            <i class="ri-leaf-line me-1"></i> {{ plant.fertilizer_requirement }} يوم
+          </span>
+          <span class="badge bg-label-warning me-2">
+            <i class="ri-time-line me-1"></i> {{ plant.harvest }} يوم
+          </span>
+        </div>
+      </div>
+      <p class="card-text text-muted small mb-4">{{ plant.informations|truncatewords:15 }}</p>
+    </div>
+    <div class="card-footer bg-transparent border-top-0 pt-0">
+      <button class="btn btn-outline-primary btn-sm w-100 plant-detail-btn" 
+              data-plant-id="{{ plant.id }}">
+        <i class="ri-eye-line me-1"></i> التفاصيل
+      </button>
+    </div>
+  </div>
+</div>
+{% empty %}
+<div class="col-12 text-center py-8">
+  <img src="{% static 'img/illustrations/no-data.svg' %}" alt="لا توجد نباتات" class="img-fluid mb-4" style="max-height: 200px;">
+  <h5 class="text-muted">لا توجد نباتات متاحة حالياً</h5>
+</div>
+{% endfor %}
